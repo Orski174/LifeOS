@@ -139,7 +139,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO task_metrics (date, project, completed, created, overdue, in_progress, total_open)\nVALUES (\n  '{{ $json.data.date }}',\n  '{{ $json.data.project }}',\n  {{ $json.data.completed }},\n  {{ $json.data.created }},\n  {{ $json.data.overdue }},\n  {{ $json.data.in_progress }},\n  {{ $json.data.total_open }}\n)\nON CONFLICT (date, project) DO UPDATE SET\n  completed = EXCLUDED.completed,\n  overdue = EXCLUDED.overdue,\n  total_open = EXCLUDED.total_open,\n  recorded_at = NOW()\nWHERE task_metrics.type = 'task_metric';",
+        "query": "INSERT INTO task_metrics (date, project, completed, created, overdue, in_progress, total_open)\nVALUES (\n  '{{ $json.data.date }}',\n  '{{ $json.data.project }}',\n  {{ $json.data.completed }},\n  {{ $json.data.created }},\n  {{ $json.data.overdue }},\n  {{ $json.data.in_progress }},\n  {{ $json.data.total_open }}\n)\nON CONFLICT (date, project) DO UPDATE SET\n  completed = EXCLUDED.completed,\n  overdue = EXCLUDED.overdue,\n  total_open = EXCLUDED.total_open,\n  recorded_at = NOW();",
         "additionalFields": {}
       },
       "id": "pg-task-upsert",
@@ -157,7 +157,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO journal_metrics (date, notes_created, notes_modified, journal_entry, streak_day)\nVALUES (\n  '{{ $json.data.date }}',\n  {{ $json.data.notes_created }},\n  {{ $json.data.notes_modified }},\n  {{ $json.data.journal_entry }},\n  COALESCE(\n    (SELECT streak_day + 1 FROM journal_metrics\n     WHERE date = CURRENT_DATE - INTERVAL '1 day'\n     AND journal_entry = TRUE\n     ORDER BY date DESC LIMIT 1),\n    CASE WHEN {{ $json.data.journal_entry }} THEN 1 ELSE 0 END\n  )\n)\nON CONFLICT (date) DO UPDATE SET\n  notes_created = EXCLUDED.notes_created,\n  journal_entry = EXCLUDED.journal_entry,\n  recorded_at = NOW()\nWHERE journal_metrics.type = 'journal_metric';",
+        "query": "INSERT INTO journal_metrics (date, notes_created, notes_modified, journal_entry, streak_day)\nVALUES (\n  '{{ $json.data.date }}',\n  {{ $json.data.notes_created }},\n  {{ $json.data.notes_modified }},\n  {{ $json.data.journal_entry }},\n  COALESCE(\n    (SELECT streak_day + 1 FROM journal_metrics\n     WHERE date = CURRENT_DATE - INTERVAL '1 day'\n     AND journal_entry = TRUE\n     ORDER BY date DESC LIMIT 1),\n    CASE WHEN {{ $json.data.journal_entry }} THEN 1 ELSE 0 END\n  )\n)\nON CONFLICT (date) DO UPDATE SET\n  notes_created = EXCLUDED.notes_created,\n  journal_entry = EXCLUDED.journal_entry,\n  recorded_at = NOW();",
         "additionalFields": {}
       },
       "id": "pg-journal-upsert",
@@ -175,7 +175,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO financial_metrics (date, category, amount, transaction_type)\nVALUES (\n  '{{ $json.data.date }}',\n  '{{ $json.data.category }}',\n  {{ $json.data.amount }},\n  '{{ $json.data.transaction_type }}'\n)\nON CONFLICT (date, category, transaction_type) DO UPDATE SET\n  amount = EXCLUDED.amount,\n  recorded_at = NOW()\nWHERE financial_metrics.type = 'financial_metric';",
+        "query": "INSERT INTO financial_metrics (date, category, amount, transaction_type)\nVALUES (\n  '{{ $json.data.date }}',\n  '{{ $json.data.category }}',\n  {{ $json.data.amount }},\n  '{{ $json.data.transaction_type }}'\n)\nON CONFLICT (date, category, transaction_type) DO UPDATE SET\n  amount = EXCLUDED.amount,\n  recorded_at = NOW();",
         "additionalFields": {}
       },
       "id": "pg-finance-upsert",

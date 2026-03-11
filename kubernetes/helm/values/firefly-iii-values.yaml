@@ -6,7 +6,7 @@ config:
   env:
     # Application
     APP_URL: "https://finance.lifeos.home"
-    APP_KEY: "CHANGEME_32_CHAR_FIREFLY_APP_KEY"  # Must be exactly 32 characters
+    APP_KEY: "CHANGEME_FIREFLY_APP_KEY"  # Generate with: head -c 32 /dev/urandom | base64 (produces a 44-char base64 string)
     TRUSTED_PROXIES: "**"
 
     # Database
