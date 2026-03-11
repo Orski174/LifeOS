@@ -1,0 +1,319 @@
+---
+# LifeOS — Traefik IngressRoutes
+# All services are protected by Authentik forward-auth middleware.
+#
+# Prerequisites:
+#   - Traefik deployed with CRDs
+#   - Authentik forward-auth middleware configured (see below)
+#   - TLS certificates available (cert-manager or manual)
+#
+# Apply with: kubectl apply -f kubernetes/ingress/
+
+# ─────────────────────────────────────────────────────────────────
+# Authentik Forward-Auth Middleware
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authentik-forwardauth
+  namespace: lifeos-core
+spec:
+  forwardAuth:
+    address: "http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/traefik"
+    trustForwardHeader: true
+    authResponseHeaders:
+      - X-authentik-username
+      - X-authentik-groups
+      - X-authentik-email
+      - X-authentik-name
+      - X-authentik-uid
+      - X-authentik-jwt
+      - X-authentik-meta-jwks
+      - X-authentik-meta-outpost
+      - X-authentik-meta-provider
+      - X-authentik-meta-app
+      - X-authentik-meta-version
+      - Authorization
+
+# ─────────────────────────────────────────────────────────────────
+# TLS Options
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: TLSOption
+metadata:
+  name: lifeos-tls
+  namespace: lifeos-core
+spec:
+  minVersion: VersionTLS12
+  sniStrict: true
+
+# ─────────────────────────────────────────────────────────────────
+# Homepage — Life Command Center
+# https://lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: homepage
+  namespace: lifeos-core
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: homepage
+          port: 3000
+  tls:
+    secretName: lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# Vikunja — Task Management
+# https://tasks.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: vikunja
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`tasks.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: vikunja
+          port: 80
+  tls:
+    secretName: tasks-lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# Plane — Epics & Project Management
+# https://plane.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: plane-web
+          port: 3000
+  tls:
+    secretName: plane-lifeos-home-tls
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane-api
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane.lifeos.home`) && PathPrefix(`/api`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: plane-api
+          port: 8000
+  tls:
+    secretName: plane-lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# TriliumNext Notes — Journal & Knowledge
+# https://notes.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: trilium
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`notes.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: trilium
+          port: 8080
+  tls:
+    secretName: notes-lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# Nextcloud — Calendar & Contacts
+# https://calendar.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: nextcloud
+  namespace: lifeos-calendar
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`calendar.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: nextcloud
+          port: 80
+  tls:
+    secretName: calendar-lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# Firefly III — Personal Finance
+# https://finance.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: firefly-iii
+  namespace: lifeos-finance
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`finance.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: firefly-iii
+          port: 8080
+  tls:
+    secretName: finance-lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# Firefly III Data Importer
+# https://finance-import.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: firefly-iii-importer
+  namespace: lifeos-finance
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`finance-import.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: firefly-iii-importer
+          port: 8080
+  tls:
+    secretName: finance-import-lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# n8n — Automation
+# https://automation.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: n8n
+  namespace: lifeos-automation
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`automation.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: n8n
+          port: 5678
+  tls:
+    secretName: automation-lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# Grafana — Analytics Dashboards
+# https://grafana.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: grafana
+  namespace: lifeos-analytics
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`grafana.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+          namespace: lifeos-core
+      services:
+        - name: grafana
+          port: 80
+  tls:
+    secretName: grafana-lifeos-home-tls
+
+# ─────────────────────────────────────────────────────────────────
+# ntfy — Push Notifications
+# https://notify.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: ntfy
+  namespace: lifeos-notify
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`notify.lifeos.home`)
+      kind: Rule
+      # Note: ntfy has its own auth; no forward-auth needed for push endpoints
+      services:
+        - name: ntfy
+          port: 80
+  tls:
+    secretName: notify-lifeos-home-tls

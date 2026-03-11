@@ -1,0 +1,117 @@
+{
+  "name": "LifeOS — New Epic Creates Journal Template",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "plane-epic-webhook",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-plane",
+      "name": "Plane Webhook (New Issue/Epic)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "plane-epic-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.event }}",
+              "operation": "contains",
+              "value2": "issue.created"
+            },
+            {
+              "value1": "={{ $json.data?.sequence_id }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        },
+        "combineOperation": "all"
+      },
+      "id": "check-is-epic",
+      "name": "Is Epic / Significant Issue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const issue = $json.data;\nconst title = issue.name ?? 'Untitled Epic';\nconst description = issue.description_stripped ?? '';\nconst projectId = issue.project ?? '';\nconst issueId = issue.id ?? '';\nconst createdAt = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });\n\nconst noteContent = [\n  `<h2>Epic: ${title}</h2>`,\n  `<p><strong>Plane Issue ID:</strong> ${issueId}</p>`,\n  `<p><strong>Started:</strong> ${createdAt}</p>`,\n  description ? `<h3>Description</h3><p>${description}</p>` : '',\n  `<h3>Goals</h3><ul><li></li></ul>`,\n  `<h3>Key Milestones</h3><ul><li></li></ul>`,\n  `<h3>Progress Log</h3>`,\n  `<p><em>Add dated progress notes here as the epic evolves.</em></p>`,\n  `<h3>Notes & Learnings</h3><p></p>`\n].filter(Boolean).join('\\n');\n\nreturn [{ json: { title: `Epic: ${title}`, content: noteContent, issueId, projectId } }];"
+      },
+      "id": "build-epic-note",
+      "name": "Build Epic Note Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [750, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local/api/notes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"parentNoteId\": \"epics\",\n  \"title\": \"{{ $json.title }}\",\n  \"type\": \"text\",\n  \"content\": \"{{ $json.content }}\"\n}",
+        "options": {}
+      },
+      "id": "trilium-create-epic-note",
+      "name": "Create Epic Journal Note (Trilium)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos/goals",
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "=🎯 New Epic created in Plane: {{ $('Build Epic Note Content').item.json.title }}\n\nA journal tracking note has been created in Trilium.\n\nView epic: https://plane.lifeos.home",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Title", "value": "New Epic Created" },
+            { "name": "Priority", "value": "default" },
+            { "name": "Tags", "value": "dart,memo" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "send-epic-ntfy",
+      "name": "Send Epic Created Notification (ntfy)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1250, 200]
+    }
+  ],
+  "connections": {
+    "Plane Webhook (New Issue/Epic)": {
+      "main": [[{ "node": "Is Epic / Significant Issue?", "type": "main", "index": 0 }]]
+    },
+    "Is Epic / Significant Issue?": {
+      "main": [
+        [{ "node": "Build Epic Note Content", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Build Epic Note Content": {
+      "main": [[{ "node": "Create Epic Journal Note (Trilium)", "type": "main", "index": 0 }]]
+    },
+    "Create Epic Journal Note (Trilium)": {
+      "main": [[{ "node": "Send Epic Created Notification (ntfy)", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "meta": {
+    "description": "Triggered by Plane webhook when a new issue/epic is created. Automatically creates a tracking journal note in Trilium with a structured template, and sends an ntfy notification.\n\nSetup: In Plane project settings, add a webhook pointing to https://automation.lifeos.home/webhook/plane-epic-webhook"
+  }
+}

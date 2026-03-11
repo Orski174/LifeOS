@@ -1,0 +1,52 @@
+# Homepage — Settings Configuration
+# Place this file at /app/config/settings.yaml in the Homepage container
+# Docs: https://gethomepage.dev/configs/settings/
+
+title: LifeOS
+description: Life, Managed
+
+favicon: https://lifeos.home/favicon.png
+
+# Language
+language: en
+
+# Color theme
+color: slate
+
+# Background (optional: set a background image URL or color)
+# background:
+#   image: https://lifeos.home/background.jpg
+#   blur: sm
+#   opacity: 50
+
+# Header style
+headerStyle: boxed
+
+# Show quick launch for service search
+quicklaunch:
+  searchDescriptions: true
+  hideInternetSearch: true
+  showSearchSuggestions: false
+
+# Metrics bar layout
+layout:
+  Life:
+    header: true
+    style: row
+    columns: 4
+  Productivity:
+    header: true
+    style: row
+    columns: 4
+  Analytics:
+    header: true
+    style: row
+    columns: 2
+  Finance:
+    header: true
+    style: row
+    columns: 2
+  Infrastructure:
+    header: true
+    style: row
+    columns: 4

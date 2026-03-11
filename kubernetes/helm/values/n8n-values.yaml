@@ -1,0 +1,83 @@
+# n8n Helm values for LifeOS
+# Chart: bjw-s/app-template
+# Image: n8nio/n8n
+# Docs: https://docs.n8n.io/hosting/installation/server-setups/kubernetes/
+
+controllers:
+  main:
+    containers:
+      main:
+        image:
+          repository: n8nio/n8n
+          tag: "latest"
+        env:
+          # Database
+          - name: DB_TYPE
+            value: postgresdb
+          - name: DB_POSTGRESDB_HOST
+            value: postgresql.lifeos-storage.svc.cluster.local
+          - name: DB_POSTGRESDB_PORT
+            value: "5432"
+          - name: DB_POSTGRESDB_DATABASE
+            value: n8n
+          - name: DB_POSTGRESDB_USER
+            value: n8n
+          - name: DB_POSTGRESDB_PASSWORD
+            value: "CHANGEME_N8N_DB_PASSWORD"
+
+          # Queue mode with Redis
+          - name: EXECUTIONS_MODE
+            value: queue
+          - name: QUEUE_BULL_REDIS_HOST
+            value: redis-master.lifeos-storage.svc.cluster.local
+          - name: QUEUE_BULL_REDIS_PORT
+            value: "6379"
+          - name: QUEUE_BULL_REDIS_PASSWORD
+            value: "CHANGEME_REDIS_PASSWORD"
+
+          # n8n config
+          - name: N8N_HOST
+            value: automation.lifeos.home
+          - name: N8N_PROTOCOL
+            value: https
+          - name: N8N_PORT
+            value: "5678"
+          - name: WEBHOOK_URL
+            value: "https://automation.lifeos.home/"
+          - name: N8N_ENCRYPTION_KEY
+            value: "CHANGEME_N8N_ENCRYPTION_KEY"
+
+          # Auth: basic auth or OIDC
+          - name: N8N_AUTH_EXCLUDE_ENDPOINTS
+            value: "webhook"
+
+          # Timezone
+          - name: GENERIC_TIMEZONE
+            value: "America/New_York"  # Change to your timezone
+
+        resources:
+          requests:
+            memory: 256Mi
+            cpu: 100m
+          limits:
+            memory: 1Gi
+            cpu: 500m
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 5678
+
+persistence:
+  data:
+    enabled: true
+    type: persistentVolumeClaim
+    size: 5Gi
+    globalMounts:
+      - path: /home/node/.n8n
+
+ingress:
+  main:
+    enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/

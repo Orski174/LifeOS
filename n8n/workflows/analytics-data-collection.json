@@ -1,0 +1,234 @@
+{
+  "name": "LifeOS — Analytics Data Collection Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 23,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "cron-analytics",
+      "name": "Daily 11:00 PM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 400]
+    },
+    {
+      "parameters": {
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "filter_by", "value": "done" },
+            { "name": "filter_value", "value": "true" },
+            { "name": "filter_comparator", "value": "equals" },
+            { "name": "filter_date_value", "value": "today" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "vikunja-completed-today",
+      "name": "Get Tasks Completed Today (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "filter_by", "value": "done" },
+            { "name": "filter_value", "value": "false" },
+            { "name": "filter_comparator", "value": "equals" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "vikunja-open-total",
+      "name": "Get All Open Tasks (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 350]
+    },
+    {
+      "parameters": {
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "filter_by", "value": "due_date" },
+            { "name": "filter_value", "value": "now" },
+            { "name": "filter_comparator", "value": "less" },
+            { "name": "filter_by", "value": "done" },
+            { "name": "filter_value", "value": "false" },
+            { "name": "filter_comparator", "value": "equals" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "vikunja-overdue-count",
+      "name": "Get Overdue Task Count (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 500]
+    },
+    {
+      "parameters": {
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local/api/notes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "search", "value": "dateCreated >= today" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "trilium-notes-today",
+      "name": "Get Notes Created Today (Trilium)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 650]
+    },
+    {
+      "parameters": {
+        "url": "http://firefly-iii.lifeos-finance.svc.cluster.local/api/v1/transactions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "start", "value": "={{ $today.toISODate() }}" },
+            { "name": "end", "value": "={{ $today.toISODate() }}" },
+            { "name": "type", "value": "expense" },
+            { "name": "page_size", "value": "100" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "firefly-transactions-today",
+      "name": "Get Today's Transactions (Firefly III)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 800]
+    },
+    {
+      "parameters": {
+        "jsCode": "const completed = $('Get Tasks Completed Today (Vikunja)').first()?.json?.length ?? 0;\nconst openTotal = $('Get All Open Tasks (Vikunja)').first()?.json?.length ?? 0;\nconst overdue = $('Get Overdue Task Count (Vikunja)').first()?.json?.length ?? 0;\nconst notesCreated = $('Get Notes Created Today (Trilium)').first()?.json?.length ?? 0;\nconst transactions = $('Get Today\\'s Transactions (Firefly III)').first()?.json?.data ?? [];\n\nconst today = new Date().toISOString().split('T')[0];\n\n// Group transactions by category\nconst byCategory = {};\nfor (const tx of transactions) {\n  const split = tx.attributes?.transactions?.[0];\n  const cat = split?.category_name ?? 'Uncategorized';\n  const amount = parseFloat(split?.amount ?? 0);\n  byCategory[cat] = (byCategory[cat] ?? 0) + amount;\n}\n\nconst taskRow = {\n  date: today,\n  project: '__all__',\n  completed,\n  created: 0,\n  overdue,\n  in_progress: 0,\n  total_open: openTotal\n};\n\nconst journalRow = {\n  date: today,\n  notes_created: notesCreated,\n  notes_modified: 0,\n  journal_entry: notesCreated > 0,\n  streak_day: 0  // streak calculated separately\n};\n\nconst financialRows = Object.entries(byCategory).map(([category, amount]) => ({\n  date: today,\n  category,\n  amount,\n  transaction_type: 'expense',\n  budget_limit: null,\n  budget_spent: null\n}));\n\nreturn [\n  { json: { type: 'task_metric', data: taskRow } },\n  { json: { type: 'journal_metric', data: journalRow } },\n  ...financialRows.map(row => ({ json: { type: 'financial_metric', data: row } }))\n];"
+      },
+      "id": "build-metrics",
+      "name": "Build Analytics Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 500]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO task_metrics (date, project, completed, created, overdue, in_progress, total_open)\nVALUES (\n  '{{ $json.data.date }}',\n  '{{ $json.data.project }}',\n  {{ $json.data.completed }},\n  {{ $json.data.created }},\n  {{ $json.data.overdue }},\n  {{ $json.data.in_progress }},\n  {{ $json.data.total_open }}\n)\nON CONFLICT (date, project) DO UPDATE SET\n  completed = EXCLUDED.completed,\n  overdue = EXCLUDED.overdue,\n  total_open = EXCLUDED.total_open,\n  recorded_at = NOW()\nWHERE task_metrics.type = 'task_metric';",
+        "additionalFields": {}
+      },
+      "id": "pg-task-upsert",
+      "name": "Upsert Task Metrics (PostgreSQL)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [1100, 300],
+      "credentials": {
+        "postgres": {
+          "id": "lifeos-analytics-pg",
+          "name": "LifeOS Analytics PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO journal_metrics (date, notes_created, notes_modified, journal_entry, streak_day)\nVALUES (\n  '{{ $json.data.date }}',\n  {{ $json.data.notes_created }},\n  {{ $json.data.notes_modified }},\n  {{ $json.data.journal_entry }},\n  COALESCE(\n    (SELECT streak_day + 1 FROM journal_metrics\n     WHERE date = CURRENT_DATE - INTERVAL '1 day'\n     AND journal_entry = TRUE\n     ORDER BY date DESC LIMIT 1),\n    CASE WHEN {{ $json.data.journal_entry }} THEN 1 ELSE 0 END\n  )\n)\nON CONFLICT (date) DO UPDATE SET\n  notes_created = EXCLUDED.notes_created,\n  journal_entry = EXCLUDED.journal_entry,\n  recorded_at = NOW()\nWHERE journal_metrics.type = 'journal_metric';",
+        "additionalFields": {}
+      },
+      "id": "pg-journal-upsert",
+      "name": "Upsert Journal Metrics (PostgreSQL)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [1100, 500],
+      "credentials": {
+        "postgres": {
+          "id": "lifeos-analytics-pg",
+          "name": "LifeOS Analytics PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO financial_metrics (date, category, amount, transaction_type)\nVALUES (\n  '{{ $json.data.date }}',\n  '{{ $json.data.category }}',\n  {{ $json.data.amount }},\n  '{{ $json.data.transaction_type }}'\n)\nON CONFLICT (date, category, transaction_type) DO UPDATE SET\n  amount = EXCLUDED.amount,\n  recorded_at = NOW()\nWHERE financial_metrics.type = 'financial_metric';",
+        "additionalFields": {}
+      },
+      "id": "pg-finance-upsert",
+      "name": "Upsert Financial Metrics (PostgreSQL)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [1100, 700],
+      "credentials": {
+        "postgres": {
+          "id": "lifeos-analytics-pg",
+          "name": "LifeOS Analytics PostgreSQL"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 11:00 PM": {
+      "main": [[
+        { "node": "Get Tasks Completed Today (Vikunja)", "type": "main", "index": 0 },
+        { "node": "Get All Open Tasks (Vikunja)", "type": "main", "index": 0 },
+        { "node": "Get Overdue Task Count (Vikunja)", "type": "main", "index": 0 },
+        { "node": "Get Notes Created Today (Trilium)", "type": "main", "index": 0 },
+        { "node": "Get Today's Transactions (Firefly III)", "type": "main", "index": 0 }
+      ]]
+    },
+    "Get Tasks Completed Today (Vikunja)": {
+      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+    },
+    "Get All Open Tasks (Vikunja)": {
+      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+    },
+    "Get Overdue Task Count (Vikunja)": {
+      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+    },
+    "Get Notes Created Today (Trilium)": {
+      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+    },
+    "Get Today's Transactions (Firefly III)": {
+      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+    },
+    "Build Analytics Rows": {
+      "main": [[
+        { "node": "Upsert Task Metrics (PostgreSQL)", "type": "main", "index": 0 },
+        { "node": "Upsert Journal Metrics (PostgreSQL)", "type": "main", "index": 0 },
+        { "node": "Upsert Financial Metrics (PostgreSQL)", "type": "main", "index": 0 }
+      ]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "meta": {
+    "description": "Every day at 11 PM: collects metrics from Vikunja (tasks), Trilium (notes), and Firefly III (finances), and upserts them into the PostgreSQL lifeos_metrics analytics database for Grafana dashboards."
+  }
+}

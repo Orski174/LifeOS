@@ -1,0 +1,45 @@
+# Homepage — Bookmarks Configuration
+# Place this file at /app/config/bookmarks.yaml in the Homepage container
+# Docs: https://gethomepage.dev/configs/bookmarks/
+
+- Quick Access:
+    - LifeOS Dashboard:
+        - href: https://lifeos.home
+          description: Life Command Center
+    - Today's Tasks:
+        - href: https://tasks.lifeos.home
+          description: Vikunja
+    - Journal:
+        - href: https://notes.lifeos.home
+          description: TriliumNext Notes
+    - Calendar:
+        - href: https://calendar.lifeos.home
+          description: Nextcloud Calendar
+    - Finance:
+        - href: https://finance.lifeos.home
+          description: Firefly III
+
+- Analytics:
+    - Life Overview:
+        - href: https://grafana.lifeos.home/d/lifeos-overview
+          description: Grafana
+    - Productivity:
+        - href: https://grafana.lifeos.home/d/lifeos-productivity
+          description: Grafana
+    - Financial:
+        - href: https://grafana.lifeos.home/d/lifeos-finance
+          description: Grafana
+    - Goal Progress:
+        - href: https://grafana.lifeos.home/d/lifeos-goals
+          description: Grafana
+
+- Management:
+    - Projects & Epics:
+        - href: https://plane.lifeos.home
+          description: Plane
+    - Automation:
+        - href: https://automation.lifeos.home
+          description: n8n
+    - SSO Admin:
+        - href: https://auth.lifeos.home
+          description: Authentik

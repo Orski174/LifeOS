@@ -1,0 +1,126 @@
+{
+  "name": "LifeOS — Overdue Task Notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "cron-morning",
+      "name": "Daily 9:00 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "filter_by", "value": "due_date" },
+            { "name": "filter_value", "value": "now" },
+            { "name": "filter_comparator", "value": "less" },
+            { "name": "filter_include_nulls", "value": "false" },
+            { "name": "filter_concat", "value": "and" },
+            { "name": "filter_by", "value": "done" },
+            { "name": "filter_value", "value": "false" },
+            { "name": "filter_comparator", "value": "equals" },
+            { "name": "page_size", "value": "50" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "vikunja-overdue",
+      "name": "Get Overdue Tasks (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "check-overdue",
+      "name": "Any Overdue Tasks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const tasks = $input.all();\nconst count = tasks[0]?.json?.length ?? 0;\n\nconst taskList = (tasks[0]?.json ?? [])\n  .slice(0, 5)\n  .map(t => `  • ${t.title} (due: ${new Date(t.due_date).toLocaleDateString()})`)\n  .join('\\n');\n\nconst moreText = count > 5 ? `\\n  ... and ${count - 5} more` : '';\n\nconst message = [\n  `⚠️ You have ${count} overdue task${count === 1 ? '' : 's'}!`,\n  ``,\n  taskList + moreText,\n  ``,\n  `Address them: https://tasks.lifeos.home`\n].join('\\n');\n\nreturn [{ json: { message, count } }];"
+      },
+      "id": "build-overdue-message",
+      "name": "Build Overdue Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos/tasks",
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ $json.message }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Title", "value": "Overdue Tasks" },
+            { "name": "Priority", "value": "urgent" },
+            { "name": "Tags", "value": "warning,rotating_light" },
+            { "name": "Actions", "value": "view, Open Tasks, https://tasks.lifeos.home, clear=true" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "send-overdue-ntfy",
+      "name": "Send Overdue Alert (ntfy)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1250, 200]
+    }
+  ],
+  "connections": {
+    "Daily 9:00 AM": {
+      "main": [[{ "node": "Get Overdue Tasks (Vikunja)", "type": "main", "index": 0 }]]
+    },
+    "Get Overdue Tasks (Vikunja)": {
+      "main": [[{ "node": "Any Overdue Tasks?", "type": "main", "index": 0 }]]
+    },
+    "Any Overdue Tasks?": {
+      "main": [
+        [{ "node": "Build Overdue Message", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Build Overdue Message": {
+      "main": [[{ "node": "Send Overdue Alert (ntfy)", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "meta": {
+    "description": "Every day at 9 AM: checks Vikunja for overdue tasks. If any exist, sends an urgent ntfy notification listing the overdue tasks."
+  }
+}

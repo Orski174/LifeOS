@@ -1,0 +1,98 @@
+# Plane Helm values for LifeOS
+# Chart: bjw-s/app-template
+# Plane image: makeplane/plane-frontend + plane-backend + plane-worker
+# Docs: https://github.com/makeplane/plane
+
+controllers:
+  web:
+    containers:
+      web:
+        image:
+          repository: makeplane/plane-frontend
+          tag: "stable"
+        env:
+          - name: NEXT_PUBLIC_API_BASE_URL
+            value: "https://plane.lifeos.home"
+        resources:
+          requests:
+            memory: 256Mi
+            cpu: 100m
+          limits:
+            memory: 512Mi
+            cpu: 500m
+
+  api:
+    containers:
+      api:
+        image:
+          repository: makeplane/plane-backend
+          tag: "stable"
+        env:
+          - name: DATABASE_URL
+            value: "postgresql://plane:CHANGEME_PLANE_DB_PASSWORD@postgresql.lifeos-storage.svc.cluster.local:5432/plane"
+          - name: REDIS_URL
+            value: "redis://:CHANGEME_REDIS_PASSWORD@redis-master.lifeos-storage.svc.cluster.local:6379"
+          - name: SECRET_KEY
+            value: "CHANGEME_PLANE_SECRET_KEY"
+          - name: WEB_URL
+            value: "https://plane.lifeos.home"
+          - name: CORS_ALLOWED_ORIGINS
+            value: "https://plane.lifeos.home"
+          - name: OIDC_ENABLED
+            value: "1"
+          - name: OIDC_CLIENT_ID
+            value: "CHANGEME_PLANE_OIDC_CLIENT_ID"
+          - name: OIDC_CLIENT_SECRET
+            value: "CHANGEME_PLANE_OIDC_CLIENT_SECRET"
+          - name: OIDC_URL_AUTHORIZATION
+            value: "https://auth.lifeos.home/application/o/authorize/"
+          - name: OIDC_URL_TOKEN
+            value: "https://auth.lifeos.home/application/o/token/"
+          - name: OIDC_URL_USERINFO
+            value: "https://auth.lifeos.home/application/o/userinfo/"
+          - name: OIDC_URL_END_SESSION
+            value: "https://auth.lifeos.home/application/o/plane/end-session/"
+        resources:
+          requests:
+            memory: 256Mi
+            cpu: 100m
+          limits:
+            memory: 1Gi
+            cpu: 500m
+
+  worker:
+    containers:
+      worker:
+        image:
+          repository: makeplane/plane-worker
+          tag: "stable"
+        env:
+          - name: DATABASE_URL
+            value: "postgresql://plane:CHANGEME_PLANE_DB_PASSWORD@postgresql.lifeos-storage.svc.cluster.local:5432/plane"
+          - name: REDIS_URL
+            value: "redis://:CHANGEME_REDIS_PASSWORD@redis-master.lifeos-storage.svc.cluster.local:6379"
+          - name: SECRET_KEY
+            value: "CHANGEME_PLANE_SECRET_KEY"
+        resources:
+          requests:
+            memory: 128Mi
+            cpu: 50m
+          limits:
+            memory: 512Mi
+            cpu: 200m
+
+service:
+  web:
+    controller: web
+    ports:
+      http:
+        port: 3000
+  api:
+    controller: api
+    ports:
+      http:
+        port: 8000
+
+ingress:
+  main:
+    enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/

@@ -1,0 +1,67 @@
+---
+# LifeOS — Namespace Definitions
+# Apply with: kubectl apply -f kubernetes/namespaces.yaml
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lifeos-core
+  labels:
+    app.kubernetes.io/part-of: lifeos
+    lifeos/component: core
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lifeos-productivity
+  labels:
+    app.kubernetes.io/part-of: lifeos
+    lifeos/component: productivity
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lifeos-calendar
+  labels:
+    app.kubernetes.io/part-of: lifeos
+    lifeos/component: calendar
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lifeos-finance
+  labels:
+    app.kubernetes.io/part-of: lifeos
+    lifeos/component: finance
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lifeos-automation
+  labels:
+    app.kubernetes.io/part-of: lifeos
+    lifeos/component: automation
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lifeos-analytics
+  labels:
+    app.kubernetes.io/part-of: lifeos
+    lifeos/component: analytics
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lifeos-notify
+  labels:
+    app.kubernetes.io/part-of: lifeos
+    lifeos/component: notifications
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lifeos-storage
+  labels:
+    app.kubernetes.io/part-of: lifeos
+    lifeos/component: storage
