@@ -1,0 +1,49 @@
+# Firefly III Helm values for LifeOS
+# Chart: firefly-iii/firefly-iii
+# Docs: https://docs.firefly-iii.org/how-to/firefly-iii/installation/helm/
+
+config:
+  env:
+    # Application
+    APP_URL: "https://finance.lifeos.home"
+    APP_KEY: "CHANGEME_FIREFLY_APP_KEY"  # Generate with: head -c 32 /dev/urandom | base64 (produces a 44-char base64 string)
+    TRUSTED_PROXIES: "**"
+
+    # Database
+    DB_CONNECTION: pgsql
+    DB_HOST: postgresql.lifeos-storage.svc.cluster.local
+    DB_PORT: "5432"
+    DB_DATABASE: firefly
+    DB_USERNAME: firefly
+    DB_PASSWORD: "CHANGEME_FIREFLY_DB_PASSWORD"
+
+    # Auth: Authentik OIDC
+    AUTHENTICATION_GUARD: remote_user_guard
+    AUTHENTICATION_GUARD_HEADER: HTTP_REMOTE_USER
+    AUTHENTICATION_GUARD_EMAIL: HTTP_REMOTE_EMAIL
+
+    # Disable local registration (SSO only)
+    DISABLE_REGISTRATIONS: "true"
+
+    # Mail (optional)
+    MAIL_MAILER: log
+
+    # Session
+    COOKIE_SECURE: "true"
+    COOKIE_DOMAIN: "lifeos.home"
+
+ingress:
+  enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
+
+persistence:
+  enabled: true
+  storageClassName: ""  # Use default storage class
+  size: 1Gi  # Only for upload files; data is in PostgreSQL
+
+resources:
+  requests:
+    memory: 256Mi
+    cpu: 100m
+  limits:
+    memory: 512Mi
+    cpu: 500m

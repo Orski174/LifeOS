@@ -1,0 +1,30 @@
+# Homepage — Widgets Configuration
+# Place this file at /app/config/widgets.yaml in the Homepage container
+# Docs: https://gethomepage.dev/configs/widgets/
+#
+# These widgets appear in the top bar of the Homepage dashboard.
+
+- logo:
+    icon: https://lifeos.home/logo.png
+
+- datetime:
+    text_size: xl
+    format:
+      dateStyle: long
+      timeStyle: short
+      hour12: true
+
+- search:
+    provider: custom
+    url: https://search.lifeos.home/?q=
+    target: _blank
+    placeholder: Search...
+
+- openmeteo:
+    label: Home
+    latitude: "40.7128"    # Replace with your latitude
+    longitude: "-74.0060"  # Replace with your longitude
+    units: imperial
+    cache: 5
+    format:
+      maximumFractionDigits: 1

@@ -1,0 +1,21 @@
+# Firefly III Data Importer Helm values for LifeOS
+# Chart: firefly-iii/importer
+# Docs: https://docs.firefly-iii.org/how-to/data-importer/
+
+config:
+  env:
+    FIREFLY_III_URL: "http://firefly-iii.lifeos-finance.svc.cluster.local"
+    VANITY_URL: "https://finance-import.lifeos.home"
+    FIREFLY_III_ACCESS_TOKEN: "CHANGEME_FIREFLY_PERSONAL_ACCESS_TOKEN"
+    TRUSTED_PROXIES: "**"
+
+ingress:
+  enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
+
+resources:
+  requests:
+    memory: 128Mi
+    cpu: 50m
+  limits:
+    memory: 256Mi
+    cpu: 200m

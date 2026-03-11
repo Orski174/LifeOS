@@ -1,0 +1,51 @@
+# Vikunja Helm values for LifeOS
+# Chart: vikunja/vikunja
+# Docs: https://vikunja.io/docs/
+
+vikunja:
+  service:
+    frontendPort: 80
+
+  # Vikunja config.yml values
+  config:
+    service:
+      JWTSecret: "CHANGEME_VIKUNJA_JWT_SECRET"
+      # frontendurl must match your ingress host
+      frontendurl: "https://tasks.lifeos.home"
+
+    database:
+      type: postgres
+      host: postgresql.lifeos-storage.svc.cluster.local
+      port: 5432
+      database: vikunja
+      user: vikunja
+      password: "CHANGEME_VIKUNJA_DB_PASSWORD"
+
+    mailer:
+      enabled: false
+
+    auth:
+      # Enable OIDC for Authentik SSO
+      openid:
+        enabled: true
+        providers:
+          - name: Authentik
+            authurl: "https://auth.lifeos.home/application/o/vikunja/"
+            logouturl: "https://auth.lifeos.home/application/o/vikunja/end-session/"
+            clientid: "CHANGEME_VIKUNJA_OIDC_CLIENT_ID"
+            clientsecret: "CHANGEME_VIKUNJA_OIDC_CLIENT_SECRET"
+
+  persistence:
+    enabled: true
+    size: 5Gi
+
+  ingress:
+    enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
+
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 50m
+    limits:
+      memory: 512Mi
+      cpu: 500m

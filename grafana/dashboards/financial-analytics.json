@@ -1,0 +1,172 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_LIFEOS_ANALYTICS",
+      "label": "LifeOS Analytics (PostgreSQL)",
+      "description": "PostgreSQL lifeos_metrics database",
+      "type": "datasource",
+      "pluginId": "postgres",
+      "pluginName": "PostgreSQL"
+    }
+  ],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0" },
+    { "type": "datasource", "id": "postgres", "name": "PostgreSQL", "version": "1.0.0" },
+    { "type": "panel", "id": "stat", "name": "Stat", "version": "" },
+    { "type": "panel", "id": "timeseries", "name": "Time series", "version": "" },
+    { "type": "panel", "id": "barchart", "name": "Bar chart", "version": "" },
+    { "type": "panel", "id": "table", "name": "Table", "version": "" }
+  ],
+  "description": "LifeOS Financial Analytics — spending, budgets, savings",
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "panels": [
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }, "unit": "currencyUSD" }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "id": 1,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "title": "Total Income This Month",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT SUM(amount) AS value FROM financial_metrics WHERE date >= date_trunc('month', NOW()) AND transaction_type = 'income'",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 2000 }, { "color": "red", "value": 5000 }] }, "unit": "currencyUSD" }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "id": 2,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "title": "Total Spending This Month",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT SUM(amount) AS value FROM financial_metrics WHERE date >= date_trunc('month', NOW()) AND transaction_type = 'expense'",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 10 }, { "color": "green", "value": 20 }] }, "unit": "percent" }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "id": 3,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "title": "Savings Rate This Month",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "WITH m AS (\n  SELECT\n    SUM(CASE WHEN transaction_type='income' THEN amount ELSE 0 END) AS income,\n    SUM(CASE WHEN transaction_type='expense' THEN amount ELSE 0 END) AS expenses\n  FROM financial_metrics WHERE date >= date_trunc('month', NOW())\n)\nSELECT ROUND((income - expenses) / NULLIF(income,0) * 100, 1) AS value FROM m",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }, "unit": "short" }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "id": 4,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "title": "Categories Over Budget",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT COUNT(*) AS value FROM (\n  SELECT category, SUM(amount) AS spent, MAX(budget_limit) AS lim\n  FROM financial_metrics\n  WHERE date >= date_trunc('month', NOW()) AND transaction_type = 'expense' AND budget_limit > 0\n  GROUP BY category\n  HAVING SUM(amount) > MAX(budget_limit)\n) t",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "currencyUSD" } },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "id": 5,
+      "options": { "legend": { "calcs": ["sum"], "displayMode": "list", "placement": "right" } },
+      "title": "Spending by Category — This Month",
+      "type": "barchart",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT category, SUM(amount) AS amount FROM financial_metrics WHERE date >= date_trunc('month', NOW()) AND transaction_type = 'expense' GROUP BY category ORDER BY amount DESC LIMIT 15",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "currencyUSD" } },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "id": 6,
+      "options": {},
+      "title": "Daily Spending — Last 60 Days",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT date AS time, SUM(amount) AS \"Expenses\" FROM financial_metrics WHERE date >= NOW() - INTERVAL '60 days' AND transaction_type = 'expense' GROUP BY date ORDER BY date",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "currencyUSD" } },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
+      "id": 7,
+      "options": {},
+      "title": "Monthly Income vs. Expenses (Last 12 Months)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT date_trunc('month', date) AS time,\n  SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END) AS \"Income\",\n  SUM(CASE WHEN transaction_type = 'expense' THEN amount ELSE 0 END) AS \"Expenses\"\nFROM financial_metrics\nWHERE date >= NOW() - INTERVAL '12 months'\nGROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "unit": "percent", "max": 100, "min": 0, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 80 }, { "color": "red", "value": 100 }] } }
+      },
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 20 },
+      "id": 8,
+      "options": { "displayMode": "gradient", "orientation": "horizontal" },
+      "title": "Budget Adherence — This Month",
+      "type": "bargauge",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT category AS metric, ROUND(SUM(amount) / NULLIF(MAX(budget_limit), 0) * 100, 1) AS value FROM financial_metrics WHERE date >= date_trunc('month', NOW()) AND transaction_type = 'expense' AND budget_limit > 0 GROUP BY category ORDER BY value DESC",
+          "format": "table"
+        }
+      ]
+    }
+  ],
+  "refresh": "1h",
+  "schemaVersion": 38,
+  "tags": ["lifeos", "finance"],
+  "time": { "from": "now-30d", "to": "now" },
+  "timezone": "browser",
+  "title": "LifeOS — Financial Analytics",
+  "uid": "lifeos-finance",
+  "version": 1
+}

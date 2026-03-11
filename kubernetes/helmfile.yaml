@@ -1,0 +1,166 @@
+# LifeOS — Helmfile
+# Deploys all LifeOS services via Helm
+#
+# Usage:
+#   helmfile apply                 # Deploy/update all releases
+#   helmfile apply -l name=vikunja # Deploy only Vikunja
+#   helmfile diff                  # Preview changes
+#   helmfile destroy               # Remove all releases
+#
+# Prerequisites:
+#   - kubectl apply -f kubernetes/namespaces.yaml
+#   - kubectl apply -f kubernetes/secrets/
+#   - helmfile (https://helmfile.readthedocs.io/)
+
+repositories:
+  - name: bjw-s
+    url: https://bjw-s.github.io/helm-charts
+  - name: vikunja
+    url: https://kolaente.dev/vikunja/helm-chart
+  - name: nextcloud
+    url: https://nextcloud.github.io/helm-charts
+  - name: grafana
+    url: https://grafana.github.io/helm-charts
+  - name: n8n
+    url: https://8gears.container-registry.com/chartrepo/library
+  - name: firefly-iii
+    url: https://firefly-iii.github.io/kubernetes
+  - name: bitnami
+    url: https://charts.bitnami.com/bitnami
+
+---
+
+releases:
+
+  # ─────────────────────────────────────────────────────────────────
+  # STORAGE — shared PostgreSQL and Redis (lifeos-storage namespace)
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: postgresql
+    namespace: lifeos-storage
+    chart: bitnami/postgresql
+    version: "15.5.38"
+    values:
+      - helm/values/postgresql-values.yaml
+
+  - name: redis
+    namespace: lifeos-storage
+    chart: bitnami/redis
+    version: "19.6.4"
+    values:
+      - helm/values/redis-values.yaml
+
+  # ─────────────────────────────────────────────────────────────────
+  # PRODUCTIVITY — Vikunja, Plane, TriliumNext (lifeos-productivity)
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: vikunja
+    namespace: lifeos-productivity
+    chart: vikunja/vikunja
+    version: "0.7.0"
+    values:
+      - helm/values/vikunja-values.yaml
+    needs:
+      - lifeos-storage/postgresql
+
+  - name: plane
+    namespace: lifeos-productivity
+    chart: bjw-s/app-template
+    version: "3.5.1"
+    values:
+      - helm/values/plane-values.yaml
+    needs:
+      - lifeos-storage/postgresql
+      - lifeos-storage/redis
+
+  - name: trilium
+    namespace: lifeos-productivity
+    chart: bjw-s/app-template
+    version: "3.5.1"
+    values:
+      - helm/values/trilium-values.yaml
+
+  # ─────────────────────────────────────────────────────────────────
+  # CALENDAR — Nextcloud (lifeos-calendar)
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: nextcloud
+    namespace: lifeos-calendar
+    chart: nextcloud/nextcloud
+    version: "5.1.2"
+    values:
+      - helm/values/nextcloud-values.yaml
+    needs:
+      - lifeos-storage/postgresql
+      - lifeos-storage/redis
+
+  # ─────────────────────────────────────────────────────────────────
+  # FINANCE — Firefly III (lifeos-finance)
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: firefly-iii
+    namespace: lifeos-finance
+    chart: firefly-iii/firefly-iii
+    version: "1.5.0"
+    values:
+      - helm/values/firefly-iii-values.yaml
+    needs:
+      - lifeos-storage/postgresql
+
+  - name: firefly-iii-importer
+    namespace: lifeos-finance
+    chart: firefly-iii/importer
+    version: "1.4.1"
+    values:
+      - helm/values/firefly-iii-importer-values.yaml
+    needs:
+      - lifeos-finance/firefly-iii
+
+  # ─────────────────────────────────────────────────────────────────
+  # AUTOMATION — n8n (lifeos-automation)
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: n8n
+    namespace: lifeos-automation
+    chart: bjw-s/app-template
+    version: "3.5.1"
+    values:
+      - helm/values/n8n-values.yaml
+    needs:
+      - lifeos-storage/postgresql
+      - lifeos-storage/redis
+
+  # ─────────────────────────────────────────────────────────────────
+  # ANALYTICS — Grafana (lifeos-analytics)
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: grafana
+    namespace: lifeos-analytics
+    chart: grafana/grafana
+    version: "8.3.6"
+    values:
+      - helm/values/grafana-values.yaml
+    needs:
+      - lifeos-storage/postgresql
+
+  # ─────────────────────────────────────────────────────────────────
+  # NOTIFICATIONS — ntfy (lifeos-notify)
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: ntfy
+    namespace: lifeos-notify
+    chart: bjw-s/app-template
+    version: "3.5.1"
+    values:
+      - helm/values/ntfy-values.yaml
+
+  # ─────────────────────────────────────────────────────────────────
+  # CORE — Homepage dashboard (lifeos-core)
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: homepage
+    namespace: lifeos-core
+    chart: bjw-s/app-template
+    version: "3.5.1"
+    values:
+      - helm/values/homepage-values.yaml

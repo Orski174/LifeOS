@@ -1,0 +1,46 @@
+# Homepage Helm values for LifeOS
+# Chart: bjw-s/app-template
+# Image: ghcr.io/gethomepage/homepage
+# Docs: https://gethomepage.dev/
+
+controllers:
+  main:
+    containers:
+      main:
+        image:
+          repository: ghcr.io/gethomepage/homepage
+          tag: "latest"
+        env:
+          - name: TZ
+            value: "America/New_York"  # Change to your timezone
+        resources:
+          requests:
+            memory: 128Mi
+            cpu: 50m
+          limits:
+            memory: 256Mi
+            cpu: 200m
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 3000
+
+persistence:
+  config:
+    enabled: true
+    type: persistentVolumeClaim
+    size: 1Gi
+    globalMounts:
+      - path: /app/config
+
+ingress:
+  main:
+    enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
+
+# ServiceAccount and RBAC for kubernetes widget (optional)
+serviceAccount:
+  create: true
+  name: homepage

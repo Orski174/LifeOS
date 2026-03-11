@@ -1,0 +1,157 @@
+{
+  "name": "LifeOS — Monthly Finance Review",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "cron-monthly",
+      "name": "1st of Month 8:00 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://firefly-iii.lifeos-finance.svc.cluster.local/api/v1/insight/expense/category",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "start", "value": "={{ $now.minus({months:1}).startOf('month').toISODate() }}" },
+            { "name": "end", "value": "={{ $now.minus({months:1}).endOf('month').toISODate() }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "firefly-expenses",
+      "name": "Get Last Month Expenses by Category (Firefly III)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://firefly-iii.lifeos-finance.svc.cluster.local/api/v1/insight/income/category",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "start", "value": "={{ $now.minus({months:1}).startOf('month').toISODate() }}" },
+            { "name": "end", "value": "={{ $now.minus({months:1}).endOf('month').toISODate() }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "firefly-income",
+      "name": "Get Last Month Income (Firefly III)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 400]
+    },
+    {
+      "parameters": {
+        "url": "http://firefly-iii.lifeos-finance.svc.cluster.local/api/v1/budgets",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "id": "firefly-budgets",
+      "name": "Get Budgets (Firefly III)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 600]
+    },
+    {
+      "parameters": {
+        "jsCode": "const expenses = $('Get Last Month Expenses by Category (Firefly III)').first()?.json ?? [];\nconst income = $('Get Last Month Income (Firefly III)').first()?.json ?? [];\n\nconst totalExpenses = expenses.reduce((sum, cat) => sum + parseFloat(cat.sum ?? 0), 0);\nconst totalIncome = income.reduce((sum, cat) => sum + parseFloat(cat.sum ?? 0), 0);\nconst savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome * 100).toFixed(1) : 0;\n\nconst monthName = new Date();\nmonthName.setMonth(monthName.getMonth() - 1);\nconst lastMonth = monthName.toLocaleString('default', { month: 'long', year: 'numeric' });\n\nconst topCategories = [...expenses]\n  .sort((a, b) => Math.abs(parseFloat(b.sum)) - Math.abs(parseFloat(a.sum)))\n  .slice(0, 3)\n  .map(cat => `  • ${cat.name}: $${Math.abs(parseFloat(cat.sum)).toFixed(2)}`)\n  .join('\\n');\n\nconst message = [\n  `💰 Monthly Finance Review — ${lastMonth}`,\n  ``,\n  `📥 Total Income: $${totalIncome.toFixed(2)}`,\n  `📤 Total Expenses: $${totalExpenses.toFixed(2)}`,\n  `💾 Savings Rate: ${savingsRate}%`,\n  ``,\n  `Top spending categories:`,\n  topCategories,\n  ``,\n  `Review full report: https://finance.lifeos.home`\n].join('\\n');\n\nreturn [{ json: { message, totalIncome, totalExpenses, savingsRate } }];"
+      },
+      "id": "build-finance-summary",
+      "name": "Build Finance Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [750, 350]
+    },
+    {
+      "parameters": {
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local/api/notes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"parentNoteId\": \"monthly-reviews\",\n  \"title\": \"Monthly Review — {{ $now.minus({months:1}).toFormat('MMMM yyyy') }}\",\n  \"type\": \"text\",\n  \"content\": \"<h2>Monthly Finance & Life Review</h2><p><strong>Month:</strong> {{ $now.minus({months:1}).toFormat('MMMM yyyy') }}</p><h3>Financial Summary</h3><ul><li>Total Income: ${{ $('Build Finance Summary').item.json.totalIncome.toFixed(2) }}</li><li>Total Expenses: ${{ $('Build Finance Summary').item.json.totalExpenses.toFixed(2) }}</li><li>Savings Rate: {{ $('Build Finance Summary').item.json.savingsRate }}%</li></ul><h3>Top Achievements</h3><p></p><h3>Key Learnings</h3><p></p><h3>Goals for Next Month</h3><ol><li></li><li></li><li></li></ol><h3>Budget Adjustments</h3><p></p>\"\n}",
+        "options": {}
+      },
+      "id": "trilium-monthly-note",
+      "name": "Create Monthly Review Note (Trilium)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos/finance",
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ $('Build Finance Summary').item.json.message }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Title", "value": "LifeOS Monthly Finance Review" },
+            { "name": "Priority", "value": "high" },
+            { "name": "Tags", "value": "moneybag,chart_with_upwards_trend" },
+            { "name": "Actions", "value": "view, Open Finance, https://finance.lifeos.home, clear=true" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "send-finance-ntfy",
+      "name": "Send Finance Review Notification (ntfy)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 500]
+    }
+  ],
+  "connections": {
+    "1st of Month 8:00 AM": {
+      "main": [[
+        { "node": "Get Last Month Expenses by Category (Firefly III)", "type": "main", "index": 0 },
+        { "node": "Get Last Month Income (Firefly III)", "type": "main", "index": 0 },
+        { "node": "Get Budgets (Firefly III)", "type": "main", "index": 0 }
+      ]]
+    },
+    "Get Last Month Expenses by Category (Firefly III)": {
+      "main": [[{ "node": "Build Finance Summary", "type": "main", "index": 0 }]]
+    },
+    "Get Last Month Income (Firefly III)": {
+      "main": [[{ "node": "Build Finance Summary", "type": "main", "index": 0 }]]
+    },
+    "Build Finance Summary": {
+      "main": [[
+        { "node": "Create Monthly Review Note (Trilium)", "type": "main", "index": 0 },
+        { "node": "Send Finance Review Notification (ntfy)", "type": "main", "index": 0 }
+      ]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "meta": {
+    "description": "On the 1st of each month at 8 AM: fetches last month's financial data from Firefly III, creates a Monthly Review note in Trilium with pre-filled financial summary, and sends a finance review notification via ntfy."
+  }
+}

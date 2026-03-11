@@ -1,0 +1,24 @@
+# Never commit real secrets
+*.secret
+*.secrets
+*-secret.yaml
+*-secrets.yaml
+secrets.yaml
+
+# Ignore rendered/sealed secrets (keep only templates)
+!*.template
+!*.tmpl
+
+# Helm generated files
+charts/
+*.tgz
+
+# Helmfile state
+.helmstate
+
+# Editor and OS files
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/

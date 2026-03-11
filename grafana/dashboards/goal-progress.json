@@ -1,0 +1,173 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_LIFEOS_ANALYTICS",
+      "label": "LifeOS Analytics (PostgreSQL)",
+      "description": "PostgreSQL lifeos_metrics database",
+      "type": "datasource",
+      "pluginId": "postgres",
+      "pluginName": "PostgreSQL"
+    }
+  ],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0" },
+    { "type": "datasource", "id": "postgres", "name": "PostgreSQL", "version": "1.0.0" },
+    { "type": "panel", "id": "stat", "name": "Stat", "version": "" },
+    { "type": "panel", "id": "timeseries", "name": "Time series", "version": "" },
+    { "type": "panel", "id": "bargauge", "name": "Bar gauge", "version": "" },
+    { "type": "panel", "id": "table", "name": "Table", "version": "" }
+  ],
+  "description": "LifeOS Goal Progress — epic tracking and long-term goal analytics",
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "panels": [
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }, "unit": "short" } },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "id": 1,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "title": "Active Epics",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT COUNT(DISTINCT epic_id) AS value FROM goal_metrics WHERE week_start = (SELECT MAX(week_start) FROM goal_metrics) AND completion_pct < 100",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }, "unit": "short" } },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "id": 2,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "title": "Issues Completed This Week",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT SUM(issues_completed) AS value FROM goal_metrics WHERE week_start = (SELECT MAX(week_start) FROM goal_metrics)",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }, "unit": "short" } },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "id": 3,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "title": "Epics Completed (All Time)",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT COUNT(DISTINCT epic_id) AS value FROM goal_metrics WHERE completion_pct >= 100",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 50 }, { "color": "green", "value": 80 }] }, "unit": "percent" } },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "id": 4,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["mean"] } },
+      "title": "Avg Epic Progress (%)",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT ROUND(AVG(completion_pct), 1) AS value FROM goal_metrics WHERE week_start = (SELECT MAX(week_start) FROM goal_metrics) AND completion_pct < 100",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 25 }, { "color": "green", "value": 75 }] },
+          "unit": "percent", "max": 100, "min": 0
+        }
+      },
+      "gridPos": { "h": 12, "w": 12, "x": 0, "y": 4 },
+      "id": 5,
+      "options": { "displayMode": "gradient", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "title": "Epic Completion Progress (Current)",
+      "type": "bargauge",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT epic_name AS metric, completion_pct AS value FROM goal_metrics WHERE week_start = (SELECT MAX(week_start) FROM goal_metrics) ORDER BY completion_pct DESC",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "percent" } },
+      "gridPos": { "h": 12, "w": 12, "x": 12, "y": 4 },
+      "id": 6,
+      "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom" } },
+      "title": "Epic Progress Over Time",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT week_start AS time, epic_name AS metric, completion_pct AS value FROM goal_metrics WHERE week_start >= NOW() - INTERVAL '16 weeks' ORDER BY week_start",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" } },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "id": 7,
+      "options": {},
+      "title": "Issues Completed Per Week (All Epics)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT week_start AS time, SUM(issues_completed) AS \"Issues Completed\" FROM goal_metrics WHERE week_start >= NOW() - INTERVAL '16 weeks' GROUP BY week_start ORDER BY week_start",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "unit": "short" },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "completion_pct" }, "properties": [{ "id": "unit", "value": "percent" }, { "id": "custom.displayMode", "value": "gradient-gauge" }, { "id": "max", "value": 100 }] }
+        ]
+      },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 24 },
+      "id": 8,
+      "options": { "sortBy": [{ "displayName": "completion_pct", "desc": true }] },
+      "title": "All Epics — Detail Table",
+      "type": "table",
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "${DS_LIFEOS_ANALYTICS}" },
+          "rawSql": "SELECT epic_name, completion_pct, issues_completed, issues_in_progress, issues_total, week_start AS last_updated FROM goal_metrics WHERE week_start = (SELECT MAX(week_start) FROM goal_metrics) ORDER BY completion_pct DESC",
+          "format": "table"
+        }
+      ]
+    }
+  ],
+  "refresh": "6h",
+  "schemaVersion": 38,
+  "tags": ["lifeos", "goals"],
+  "time": { "from": "now-90d", "to": "now" },
+  "timezone": "browser",
+  "title": "LifeOS — Goal Progress",
+  "uid": "lifeos-goals",
+  "version": 1
+}

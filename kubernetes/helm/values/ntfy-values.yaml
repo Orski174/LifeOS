@@ -1,0 +1,70 @@
+# ntfy Helm values for LifeOS
+# Chart: bjw-s/app-template
+# Image: binwiederhier/ntfy
+# Docs: https://docs.ntfy.sh/
+
+controllers:
+  main:
+    containers:
+      main:
+        image:
+          repository: binwiederhier/ntfy
+          tag: "latest"
+        args:
+          - serve
+        env:
+          - name: TZ
+            value: "America/New_York"  # Change to your timezone
+        resources:
+          requests:
+            memory: 64Mi
+            cpu: 20m
+          limits:
+            memory: 256Mi
+            cpu: 200m
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 80
+
+persistence:
+  config:
+    enabled: true
+    type: configMap
+    name: ntfy-config
+    globalMounts:
+      - path: /etc/ntfy/server.yml
+        subPath: server.yml
+  cache:
+    enabled: true
+    type: persistentVolumeClaim
+    size: 1Gi
+    globalMounts:
+      - path: /var/cache/ntfy
+
+configMaps:
+  config:
+    data:
+      server.yml: |
+        base-url: "https://notify.lifeos.home"
+        listen-http: ":80"
+        cache-file: "/var/cache/ntfy/cache.db"
+        cache-duration: "24h"
+
+        # Require authentication to publish and subscribe
+        auth-file: "/var/cache/ntfy/user.db"
+        auth-default-access: "deny-all"
+
+        # Attachment storage
+        attachment-cache-dir: "/var/cache/ntfy/attachments"
+        attachment-total-size-limit: "256M"
+
+        # Enable web app
+        web-root: /
+
+ingress:
+  main:
+    enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/

@@ -1,0 +1,62 @@
+# PostgreSQL Helm values for LifeOS
+# Chart: bitnami/postgresql
+#
+# Creates a shared PostgreSQL instance with separate databases
+# for each LifeOS service.
+#
+# IMPORTANT: Replace placeholder values before deploying.
+# Never commit real credentials to source control.
+
+auth:
+  postgresPassword: "CHANGEME_POSTGRES_SUPERUSER_PASSWORD"
+  # Individual service users are provisioned via initdbScripts below
+  existingSecret: ""
+
+primary:
+  persistence:
+    enabled: true
+    size: 20Gi
+    # storageClass: "" # Set to your storage class if not using default
+
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+    limits:
+      memory: 1Gi
+      cpu: 500m
+
+  initdbScripts:
+    init-lifeos-databases.sql: |
+      -- Vikunja
+      CREATE USER vikunja WITH PASSWORD 'CHANGEME_VIKUNJA_DB_PASSWORD';
+      CREATE DATABASE vikunja OWNER vikunja;
+
+      -- Plane
+      CREATE USER plane WITH PASSWORD 'CHANGEME_PLANE_DB_PASSWORD';
+      CREATE DATABASE plane OWNER plane;
+
+      -- Nextcloud
+      CREATE USER nextcloud WITH PASSWORD 'CHANGEME_NEXTCLOUD_DB_PASSWORD';
+      CREATE DATABASE nextcloud OWNER nextcloud;
+
+      -- Firefly III
+      CREATE USER firefly WITH PASSWORD 'CHANGEME_FIREFLY_DB_PASSWORD';
+      CREATE DATABASE firefly OWNER firefly;
+
+      -- n8n
+      CREATE USER n8n WITH PASSWORD 'CHANGEME_N8N_DB_PASSWORD';
+      CREATE DATABASE n8n OWNER n8n;
+
+      -- Authentik (if sharing this PG instance)
+      CREATE USER authentik WITH PASSWORD 'CHANGEME_AUTHENTIK_DB_PASSWORD';
+      CREATE DATABASE authentik OWNER authentik;
+
+      -- LifeOS Analytics
+      CREATE USER lifeos_analytics WITH PASSWORD 'CHANGEME_ANALYTICS_DB_PASSWORD';
+      CREATE DATABASE lifeos_metrics OWNER lifeos_analytics;
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: false

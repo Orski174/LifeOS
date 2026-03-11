@@ -1,0 +1,27 @@
+---
+# Grafana Datasource Provisioning
+# This file is mounted into Grafana at /etc/grafana/provisioning/datasources/
+# Configures the PostgreSQL analytics database as a datasource.
+#
+# Mount via ConfigMap in Helm values or Kubernetes manifest.
+
+apiVersion: 1
+
+datasources:
+  - name: LifeOS Analytics (PostgreSQL)
+    type: postgres
+    uid: lifeos-analytics-pg
+    url: postgresql.lifeos-storage.svc.cluster.local:5432
+    database: lifeos_metrics
+    user: lifeos_analytics
+    secureJsonData:
+      password: "${ANALYTICS_DB_PASSWORD}"  # Set via Grafana secret env var
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1500
+      timescaledb: false
+      maxOpenConns: 10
+      maxIdleConns: 2
+      connMaxLifetime: 14400
+    isDefault: true
+    editable: true

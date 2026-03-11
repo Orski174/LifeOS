@@ -1,0 +1,24 @@
+# Redis Helm values for LifeOS
+# Chart: bitnami/redis
+#
+# Shared Redis instance for Nextcloud sessions/cache,
+# Plane background workers, and n8n queue.
+
+architecture: standalone
+
+auth:
+  enabled: true
+  password: "CHANGEME_REDIS_PASSWORD"
+
+master:
+  persistence:
+    enabled: true
+    size: 2Gi
+
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 50m
+    limits:
+      memory: 512Mi
+      cpu: 200m

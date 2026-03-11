@@ -1,0 +1,132 @@
+# Homepage — Services Configuration
+# Place this file at /app/config/services.yaml in the Homepage container
+# Docs: https://gethomepage.dev/configs/services/
+#
+# Replace all API tokens and adjust service URLs to match your deployment.
+
+- Life:
+    - Journal & Notes:
+        icon: trilium.svg
+        href: https://notes.lifeos.home
+        description: TriliumNext Notes
+        server: my-docker
+        container: trilium
+        widget:
+          type: customapi
+          url: http://trilium.lifeos-productivity.svc.cluster.local/api/notes?search=dateCreated%3Etoday&limit=1
+          mappings:
+            - field: length
+              label: Notes Today
+              format: number
+
+    - Calendar:
+        icon: nextcloud.svg
+        href: https://calendar.lifeos.home
+        description: Nextcloud Calendar
+        widget:
+          type: nextcloud
+          url: https://calendar.lifeos.home
+          key: "CHANGEME_NEXTCLOUD_API_TOKEN"
+          fields:
+            - activeUsers
+            - numFiles
+
+    - Notifications:
+        icon: ntfy.svg
+        href: https://notify.lifeos.home
+        description: ntfy Push Notifications
+        widget:
+          type: customapi
+          url: http://ntfy.lifeos-notify.svc.cluster.local/v1/stats
+          mappings:
+            - field: messages_published_total
+              label: Messages
+              format: number
+
+- Productivity:
+    - Tasks:
+        icon: vikunja.svg
+        href: https://tasks.lifeos.home
+        description: Vikunja Task Manager
+        widget:
+          type: vikunja
+          url: https://tasks.lifeos.home
+          key: "CHANGEME_VIKUNJA_API_TOKEN"
+          fields:
+            - tasksDue
+            - tasksCompleted
+            - taskTotal
+
+    - Projects & Epics:
+        icon: plane.svg
+        href: https://plane.lifeos.home
+        description: Plane — Epics & Roadmaps
+        widget:
+          type: customapi
+          url: http://plane.lifeos-productivity.svc.cluster.local/api/v1/workspaces/my-workspace/projects/
+          headers:
+            X-API-Key: "CHANGEME_PLANE_API_TOKEN"
+          mappings:
+            - field: count
+              label: Projects
+              format: number
+
+    - Automation:
+        icon: n8n.svg
+        href: https://automation.lifeos.home
+        description: n8n Automation
+        widget:
+          type: customapi
+          url: http://n8n.lifeos-automation.svc.cluster.local/rest/workflows
+          headers:
+            X-N8N-API-KEY: "CHANGEME_N8N_API_KEY"
+          mappings:
+            - field: count
+              label: Workflows
+              format: number
+
+- Finance:
+    - Firefly III:
+        icon: firefly.svg
+        href: https://finance.lifeos.home
+        description: Personal Finance Manager
+        widget:
+          type: customapi
+          url: http://firefly-iii.lifeos-finance.svc.cluster.local/api/v1/summary/basic
+          headers:
+            Authorization: "Bearer CHANGEME_FIREFLY_PERSONAL_ACCESS_TOKEN"
+          mappings:
+            - field: balance_in_net.value_parsed
+              label: Net Balance
+              format: currency
+            - field: spent_in_net.value_parsed
+              label: Spent (Month)
+              format: currency
+
+- Analytics:
+    - Grafana:
+        icon: grafana.svg
+        href: https://grafana.lifeos.home
+        description: Life Analytics Dashboards
+        widget:
+          type: grafana
+          url: https://grafana.lifeos.home
+          username: admin
+          password: "CHANGEME_GRAFANA_ADMIN_PASSWORD"
+          fields:
+            - dashboardsCount
+            - datasourcesCount
+            - alertsTriggered
+
+- Infrastructure:
+    - Authentik SSO:
+        icon: authentik.svg
+        href: https://auth.lifeos.home
+        description: Single Sign-On
+        widget:
+          type: authentik
+          url: https://auth.lifeos.home
+          key: "CHANGEME_AUTHENTIK_API_TOKEN"
+          fields:
+            - users
+            - loginsLast24H
