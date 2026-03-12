@@ -32,14 +32,14 @@ repositories:
     url: https://bjw-s-labs.github.io/helm-charts
   - name: nextcloud
     url: https://nextcloud.github.io/helm/
-  - name: community-charts
-    url: https://community-charts.github.io/helm-charts
   - name: firefly-iii
     url: https://firefly-iii.github.io/kubernetes
   - name: bitnami
     url: https://charts.bitnami.com/bitnami
   - name: authentik
     url: https://charts.goauthentik.io
+  - name: makeplane
+    url: https://helm.plane.so
 
 ---
 
@@ -94,8 +94,8 @@ releases:
 
   - name: plane
     namespace: lifeos-productivity
-    chart: bjw-s/app-template
-    version: "3.5.1"
+    chart: makeplane/plane-ce
+    version: "2.2.4"
     values:
       - helm/values/plane-values.yaml.gotmpl
     needs:
@@ -106,7 +106,7 @@ releases:
   - name: trilium
     namespace: lifeos-productivity
     chart: bjw-s/app-template
-    version: "3.5.1"
+    version: "3.6.0"
     values:
       - helm/values/trilium-values.yaml
 
@@ -153,7 +153,7 @@ releases:
   - name: n8n
     namespace: lifeos-automation
     chart: bjw-s/app-template
-    version: "3.5.1"
+    version: "3.6.0"
     values:
       - helm/values/n8n-values.yaml.gotmpl
     needs:
@@ -180,7 +180,7 @@ releases:
   - name: ntfy
     namespace: lifeos-notify
     chart: bjw-s/app-template
-    version: "3.5.1"
+    version: "3.6.0"
     values:
       - helm/values/ntfy-values.yaml
 
@@ -191,6 +191,6 @@ releases:
   - name: homepage
     namespace: lifeos-core
     chart: bjw-s/app-template
-    version: "3.5.1"
+    version: "3.6.0"
     values:
       - helm/values/homepage-values.yaml

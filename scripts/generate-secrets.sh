@@ -86,8 +86,9 @@ VIKUNJA_OIDC_CLIENT_SECRET="$(rand_base64 32)"
 
 # Plane
 PLANE_SECRET_KEY="$(rand_base64 32)"
-PLANE_OIDC_CLIENT_ID="$(gen_uuid)"
-PLANE_OIDC_CLIENT_SECRET="$(rand_base64 32)"
+PLANE_LIVE_SECRET_KEY="$(rand_base64 32)"
+PLANE_RABBITMQ_PASSWORD="$(rand_base64 24)"
+PLANE_MINIO_PASSWORD="$(rand_base64 24)"
 
 # Nextcloud
 NEXTCLOUD_ADMIN_PASSWORD="$(rand_base64 24)"
@@ -124,7 +125,8 @@ cat > "${OUTPUT}" <<EOF
 # OIDC NOTE: The *_oidc_client_id and *_oidc_client_secret values below are
 # pre-generated placeholder credentials.  After Authentik is deployed you must
 # create OAuth2/OIDC providers in Authentik using these EXACT values so that
-# Vikunja, Plane, and Grafana can authenticate against Authentik.
+# Vikunja and Grafana can authenticate against Authentik.
+# Plane OIDC is configured via the Plane admin UI at /god-mode/ post-deploy.
 # See docs/kind-testing.md §9 for step-by-step instructions.
 
 # ─────────────────────────────────────────────────────────────────
@@ -155,8 +157,9 @@ vikunja_oidc_client_secret: "${VIKUNJA_OIDC_CLIENT_SECRET}"
 # Plane
 # ─────────────────────────────────────────────────────────────────
 plane_secret_key: "${PLANE_SECRET_KEY}"
-plane_oidc_client_id: "${PLANE_OIDC_CLIENT_ID}"
-plane_oidc_client_secret: "${PLANE_OIDC_CLIENT_SECRET}"
+plane_live_secret_key: "${PLANE_LIVE_SECRET_KEY}"
+plane_rabbitmq_password: "${PLANE_RABBITMQ_PASSWORD}"
+plane_minio_password: "${PLANE_MINIO_PASSWORD}"
 
 # ─────────────────────────────────────────────────────────────────
 # Nextcloud
@@ -198,8 +201,6 @@ echo ""
 echo "OIDC credentials (record these — you will enter them into Authentik later):"
 echo "  Vikunja  client_id:     ${VIKUNJA_OIDC_CLIENT_ID}"
 echo "  Vikunja  client_secret: ${VIKUNJA_OIDC_CLIENT_SECRET}"
-echo "  Plane    client_id:     ${PLANE_OIDC_CLIENT_ID}"
-echo "  Plane    client_secret: ${PLANE_OIDC_CLIENT_SECRET}"
 echo "  Grafana  client_id:     ${GRAFANA_OIDC_CLIENT_ID}"
 echo "  Grafana  client_secret: ${GRAFANA_OIDC_CLIENT_SECRET}"
 echo ""
