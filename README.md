@@ -114,6 +114,22 @@ helmfile diff                     # Preview changes without applying
 
 ---
 
+## Local Testing with KinD
+
+See [docs/kind-testing.md](docs/kind-testing.md) for a step-by-step guide to
+deploying the full LifeOS stack into a local
+[KinD (Kubernetes in Docker)](https://kind.sigs.k8s.io/) cluster, including:
+
+- KinD cluster setup with host-port mapping
+- Traefik ingress installation
+- Automated secret and OIDC credential generation (`scripts/generate-secrets.sh`)
+- Self-signed TLS certificate creation
+- Helmfile deployment walkthrough
+- Post-deploy Authentik OIDC configuration
+- Troubleshooting guide
+
+---
+
 ## Architecture
 
 See [docs/architecture.md](docs/architecture.md) for the full architecture diagram and data-flow documentation.
