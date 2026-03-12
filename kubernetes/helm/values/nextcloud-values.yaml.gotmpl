@@ -1,6 +1,8 @@
 # Nextcloud Helm values for LifeOS
 # Chart: nextcloud/nextcloud
 # Docs: https://github.com/nextcloud/helm
+#
+# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 image:
   repository: nextcloud
@@ -10,7 +12,7 @@ image:
 nextcloud:
   host: calendar.lifeos.home
   username: admin
-  password: "CHANGEME_NEXTCLOUD_ADMIN_PASSWORD"
+  password: {{ .Values.nextcloud_admin_password | quote }}
 
   # Optional: configure email
   mail:
@@ -39,7 +41,7 @@ externalDatabase:
   port: 5432
   database: nextcloud
   user: nextcloud
-  password: "CHANGEME_NEXTCLOUD_DB_PASSWORD"
+  password: {{ .Values.nextcloud_db_password | quote }}
   existingSecret:
     enabled: false
 
@@ -50,7 +52,7 @@ externalCache:
   enabled: true
   host: redis-master.lifeos-storage.svc.cluster.local
   port: 6379
-  password: "CHANGEME_REDIS_PASSWORD"
+  password: {{ .Values.redis_password | quote }}
 
 persistence:
   enabled: true

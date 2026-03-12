@@ -20,7 +20,7 @@ metadata:
   namespace: lifeos-core
 spec:
   forwardAuth:
-    address: "http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/traefik"
+    address: "http://authentik-server.lifeos-core.svc.cluster.local/outpost.goauthentik.io/auth/traefik"
     trustForwardHeader: true
     authResponseHeaders:
       - X-authentik-username
@@ -48,6 +48,28 @@ metadata:
 spec:
   minVersion: VersionTLS12
   sniStrict: true
+
+# ─────────────────────────────────────────────────────────────────
+# Authentik — SSO Identity Provider
+# https://auth.lifeos.home
+# ─────────────────────────────────────────────────────────────────
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik
+  namespace: lifeos-core
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`auth.lifeos.home`)
+      kind: Rule
+      services:
+        - name: authentik-server
+          port: 80
+  tls:
+    secretName: auth-lifeos-home-tls
 
 # ─────────────────────────────────────────────────────────────────
 # Homepage — Life Command Center

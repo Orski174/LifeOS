@@ -1,12 +1,14 @@
 # Firefly III Helm values for LifeOS
 # Chart: firefly-iii/firefly-iii
 # Docs: https://docs.firefly-iii.org/how-to/firefly-iii/installation/helm/
+#
+# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 config:
   env:
     # Application
     APP_URL: "https://finance.lifeos.home"
-    APP_KEY: "CHANGEME_FIREFLY_APP_KEY"  # Generate with: head -c 32 /dev/urandom | base64 (produces a 44-char base64 string)
+    APP_KEY: {{ .Values.firefly_app_key | quote }}
     TRUSTED_PROXIES: "**"
 
     # Database
@@ -15,7 +17,7 @@ config:
     DB_PORT: "5432"
     DB_DATABASE: firefly
     DB_USERNAME: firefly
-    DB_PASSWORD: "CHANGEME_FIREFLY_DB_PASSWORD"
+    DB_PASSWORD: {{ .Values.firefly_db_password | quote }}
 
     # Auth: Authentik OIDC
     AUTHENTICATION_GUARD: remote_user_guard

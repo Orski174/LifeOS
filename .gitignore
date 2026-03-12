@@ -5,9 +5,10 @@
 *-secrets.yaml
 secrets.yaml
 
-# Ignore rendered/sealed secrets (keep only templates)
+# Ignore rendered/sealed secrets (keep only templates and examples)
 !*.template
 !*.tmpl
+!*.example
 
 # Helm generated files
 charts/

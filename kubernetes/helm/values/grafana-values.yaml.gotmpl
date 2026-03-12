@@ -1,9 +1,11 @@
 # Grafana Helm values for LifeOS
 # Chart: grafana/grafana
 # Docs: https://github.com/grafana/helm-charts
+#
+# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 adminUser: admin
-adminPassword: "CHANGEME_GRAFANA_ADMIN_PASSWORD"
+adminPassword: {{ .Values.grafana_admin_password | quote }}
 
 grafana.ini:
   server:
@@ -15,8 +17,8 @@ grafana.ini:
     enabled: true
     name: Authentik
     allow_sign_up: true
-    client_id: "CHANGEME_GRAFANA_OIDC_CLIENT_ID"
-    client_secret: "CHANGEME_GRAFANA_OIDC_CLIENT_SECRET"
+    client_id: {{ .Values.grafana_oidc_client_id | quote }}
+    client_secret: {{ .Values.grafana_oidc_client_secret | quote }}
     scopes: openid profile email
     auth_url: "https://auth.lifeos.home/application/o/authorize/"
     token_url: "https://auth.lifeos.home/application/o/token/"
@@ -38,7 +40,7 @@ datasources:
         database: lifeos_metrics
         user: lifeos_analytics
         secureJsonData:
-          password: "CHANGEME_ANALYTICS_DB_PASSWORD"
+          password: {{ .Values.analytics_db_password | quote }}
         jsonData:
           sslmode: disable
           postgresVersion: 1500

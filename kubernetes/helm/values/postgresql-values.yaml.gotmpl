@@ -4,12 +4,10 @@
 # Creates a shared PostgreSQL instance with separate databases
 # for each LifeOS service.
 #
-# IMPORTANT: Replace placeholder values before deploying.
-# Never commit real credentials to source control.
+# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 auth:
-  postgresPassword: "CHANGEME_POSTGRES_SUPERUSER_PASSWORD"
-  # Individual service users are provisioned via initdbScripts below
+  postgresPassword: {{ .Values.postgres_superuser_password | quote }}
   existingSecret: ""
 
 primary:
@@ -29,31 +27,31 @@ primary:
   initdbScripts:
     init-lifeos-databases.sql: |
       -- Vikunja
-      CREATE USER vikunja WITH PASSWORD 'CHANGEME_VIKUNJA_DB_PASSWORD';
+      CREATE USER vikunja WITH PASSWORD '{{ .Values.vikunja_db_password }}';
       CREATE DATABASE vikunja OWNER vikunja;
 
       -- Plane
-      CREATE USER plane WITH PASSWORD 'CHANGEME_PLANE_DB_PASSWORD';
+      CREATE USER plane WITH PASSWORD '{{ .Values.plane_db_password }}';
       CREATE DATABASE plane OWNER plane;
 
       -- Nextcloud
-      CREATE USER nextcloud WITH PASSWORD 'CHANGEME_NEXTCLOUD_DB_PASSWORD';
+      CREATE USER nextcloud WITH PASSWORD '{{ .Values.nextcloud_db_password }}';
       CREATE DATABASE nextcloud OWNER nextcloud;
 
       -- Firefly III
-      CREATE USER firefly WITH PASSWORD 'CHANGEME_FIREFLY_DB_PASSWORD';
+      CREATE USER firefly WITH PASSWORD '{{ .Values.firefly_db_password }}';
       CREATE DATABASE firefly OWNER firefly;
 
       -- n8n
-      CREATE USER n8n WITH PASSWORD 'CHANGEME_N8N_DB_PASSWORD';
+      CREATE USER n8n WITH PASSWORD '{{ .Values.n8n_db_password }}';
       CREATE DATABASE n8n OWNER n8n;
 
-      -- Authentik (if sharing this PG instance)
-      CREATE USER authentik WITH PASSWORD 'CHANGEME_AUTHENTIK_DB_PASSWORD';
+      -- Authentik
+      CREATE USER authentik WITH PASSWORD '{{ .Values.authentik_db_password }}';
       CREATE DATABASE authentik OWNER authentik;
 
       -- LifeOS Analytics
-      CREATE USER lifeos_analytics WITH PASSWORD 'CHANGEME_ANALYTICS_DB_PASSWORD';
+      CREATE USER lifeos_analytics WITH PASSWORD '{{ .Values.analytics_db_password }}';
       CREATE DATABASE lifeos_metrics OWNER lifeos_analytics;
 
 metrics:

@@ -1,16 +1,31 @@
 # LifeOS — Helmfile
-# Deploys all LifeOS services via Helm
+# Deploys all LifeOS services via Helm (including Authentik SSO).
 #
 # Usage:
-#   helmfile apply                 # Deploy/update all releases
+#   helmfile apply                 # Deploy/update all releases (idempotent)
 #   helmfile apply -l name=vikunja # Deploy only Vikunja
 #   helmfile diff                  # Preview changes
 #   helmfile destroy               # Remove all releases
 #
 # Prerequisites:
-#   - kubectl apply -f kubernetes/namespaces.yaml
-#   - kubectl apply -f kubernetes/secrets/
+#   - Kubernetes cluster (1.26+) with kubectl configured
+#   - Traefik ingress controller deployed
 #   - helmfile (https://helmfile.readthedocs.io/)
+#   - Copy secrets.yaml.example to secrets.yaml and fill in credentials
+#
+# Secrets are loaded from secrets.yaml (gitignored) and injected
+# into .yaml.gotmpl values files via {{ .Values.<key> }} templating.
+# See secrets.yaml.example for all required keys.
+
+environments:
+  default:
+    values:
+      - secrets.yaml
+
+helmDefaults:
+  createNamespace: true
+  wait: true
+  timeout: 600
 
 repositories:
   - name: bjw-s
@@ -27,6 +42,8 @@ repositories:
     url: https://firefly-iii.github.io/kubernetes
   - name: bitnami
     url: https://charts.bitnami.com/bitnami
+  - name: authentik
+    url: https://charts.goauthentik.io
 
 ---
 
@@ -41,14 +58,30 @@ releases:
     chart: bitnami/postgresql
     version: "15.5.38"
     values:
-      - helm/values/postgresql-values.yaml
+      - helm/values/postgresql-values.yaml.gotmpl
 
   - name: redis
     namespace: lifeos-storage
     chart: bitnami/redis
     version: "19.6.4"
     values:
-      - helm/values/redis-values.yaml
+      - helm/values/redis-values.yaml.gotmpl
+
+  # ─────────────────────────────────────────────────────────────────
+  # SSO — Authentik (lifeos-core namespace)
+  # Installed idempotently: helmfile apply installs if absent,
+  # upgrades if already present.
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: authentik
+    namespace: lifeos-core
+    chart: authentik/authentik
+    version: "2024.12.3"
+    values:
+      - helm/values/authentik-values.yaml.gotmpl
+    needs:
+      - lifeos-storage/postgresql
+      - lifeos-storage/redis
 
   # ─────────────────────────────────────────────────────────────────
   # PRODUCTIVITY — Vikunja, Plane, TriliumNext (lifeos-productivity)
@@ -59,19 +92,21 @@ releases:
     chart: vikunja/vikunja
     version: "0.7.0"
     values:
-      - helm/values/vikunja-values.yaml
+      - helm/values/vikunja-values.yaml.gotmpl
     needs:
       - lifeos-storage/postgresql
+      - lifeos-core/authentik
 
   - name: plane
     namespace: lifeos-productivity
     chart: bjw-s/app-template
     version: "3.5.1"
     values:
-      - helm/values/plane-values.yaml
+      - helm/values/plane-values.yaml.gotmpl
     needs:
       - lifeos-storage/postgresql
       - lifeos-storage/redis
+      - lifeos-core/authentik
 
   - name: trilium
     namespace: lifeos-productivity
@@ -89,7 +124,7 @@ releases:
     chart: nextcloud/nextcloud
     version: "5.1.2"
     values:
-      - helm/values/nextcloud-values.yaml
+      - helm/values/nextcloud-values.yaml.gotmpl
     needs:
       - lifeos-storage/postgresql
       - lifeos-storage/redis
@@ -103,7 +138,7 @@ releases:
     chart: firefly-iii/firefly-iii
     version: "1.5.0"
     values:
-      - helm/values/firefly-iii-values.yaml
+      - helm/values/firefly-iii-values.yaml.gotmpl
     needs:
       - lifeos-storage/postgresql
 
@@ -112,7 +147,7 @@ releases:
     chart: firefly-iii/importer
     version: "1.4.1"
     values:
-      - helm/values/firefly-iii-importer-values.yaml
+      - helm/values/firefly-iii-importer-values.yaml.gotmpl
     needs:
       - lifeos-finance/firefly-iii
 
@@ -125,7 +160,7 @@ releases:
     chart: bjw-s/app-template
     version: "3.5.1"
     values:
-      - helm/values/n8n-values.yaml
+      - helm/values/n8n-values.yaml.gotmpl
     needs:
       - lifeos-storage/postgresql
       - lifeos-storage/redis
@@ -139,7 +174,7 @@ releases:
     chart: grafana/grafana
     version: "8.3.6"
     values:
-      - helm/values/grafana-values.yaml
+      - helm/values/grafana-values.yaml.gotmpl
     needs:
       - lifeos-storage/postgresql
 
