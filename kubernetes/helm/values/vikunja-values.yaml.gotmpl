@@ -1,6 +1,8 @@
 # Vikunja Helm values for LifeOS
 # Chart: vikunja/vikunja
 # Docs: https://vikunja.io/docs/
+#
+# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 vikunja:
   service:
@@ -9,7 +11,7 @@ vikunja:
   # Vikunja config.yml values
   config:
     service:
-      JWTSecret: "CHANGEME_VIKUNJA_JWT_SECRET"
+      JWTSecret: {{ .Values.vikunja_jwt_secret | quote }}
       # frontendurl must match your ingress host
       frontendurl: "https://tasks.lifeos.home"
 
@@ -19,7 +21,7 @@ vikunja:
       port: 5432
       database: vikunja
       user: vikunja
-      password: "CHANGEME_VIKUNJA_DB_PASSWORD"
+      password: {{ .Values.vikunja_db_password | quote }}
 
     mailer:
       enabled: false
@@ -32,8 +34,8 @@ vikunja:
           - name: Authentik
             authurl: "https://auth.lifeos.home/application/o/vikunja/"
             logouturl: "https://auth.lifeos.home/application/o/vikunja/end-session/"
-            clientid: "CHANGEME_VIKUNJA_OIDC_CLIENT_ID"
-            clientsecret: "CHANGEME_VIKUNJA_OIDC_CLIENT_SECRET"
+            clientid: {{ .Values.vikunja_oidc_client_id | quote }}
+            clientsecret: {{ .Values.vikunja_oidc_client_secret | quote }}
 
   persistence:
     enabled: true

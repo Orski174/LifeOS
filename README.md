@@ -36,9 +36,10 @@ LifeOS/
 │   └── analytics.md               # Analytics layer design
 ├── kubernetes/                    # All Kubernetes deployment manifests
 │   ├── namespaces.yaml            # Namespace definitions
-│   ├── helmfile.yaml              # Helmfile — deploys all releases
+│   ├── helmfile.yaml              # Helmfile — deploys all releases (including Authentik)
+│   ├── secrets.yaml.example       # Template for local secrets (copy to secrets.yaml)
 │   ├── helm/
-│   │   └── values/                # Per-service Helm values overrides
+│   │   └── values/                # Per-service Helm values (.yaml.gotmpl = templated)
 │   ├── ingress/                   # Traefik IngressRoute configs
 │   └── secrets/                   # ExternalSecret / secret templates
 ├── n8n/
@@ -60,50 +61,53 @@ LifeOS/
 - [Helmfile](https://helmfile.readthedocs.io/) installed
 - [Helm](https://helm.sh/) v3 installed
 - Traefik ingress controller deployed
-- Authentik SSO deployed
 - A wildcard DNS entry pointing to your cluster (e.g., `*.lifeos.home`)
 - A default StorageClass providing persistent volumes
 
-### 1. Configure your domain and secrets
+### 1. Configure your secrets
 
 ```bash
-# Copy and edit the environment values
-cp kubernetes/helm/values/common-values.example.yaml kubernetes/helm/values/common-values.yaml
-# Edit domain, credentials, and storage class names
+# Copy the secrets template and fill in your credentials
+cd kubernetes
+cp secrets.yaml.example secrets.yaml
+# Edit secrets.yaml with your actual passwords, keys, and OIDC credentials
 ```
 
-### 2. Create namespaces
+> **Note:** `secrets.yaml` is gitignored — it will never be committed to the repository.
+> All values files reference secrets via helmfile Go templating (`{{ .Values.<key> }}`).
 
-```bash
-kubectl apply -f kubernetes/namespaces.yaml
-```
-
-### 3. Create secrets
-
-```bash
-# Apply sealed secrets or external secrets as appropriate for your setup
-kubectl apply -f kubernetes/secrets/
-```
-
-### 4. Deploy all services via Helmfile
+### 2. Deploy all services via Helmfile (idempotent)
 
 ```bash
 cd kubernetes
 helmfile apply
 ```
 
-### 5. Import n8n workflows
+This single command will:
+- Create all namespaces automatically
+- Install Authentik SSO (if not already present)
+- Deploy PostgreSQL, Redis, and all application services
+- On subsequent runs, only apply changes (upgrade-or-install)
+
+You can also deploy individual services:
+
+```bash
+helmfile apply -l name=vikunja   # Deploy only Vikunja
+helmfile diff                     # Preview changes without applying
+```
+
+### 3. Import n8n workflows
 
 - Open n8n (`https://n8n.lifeos.home`)
 - Import each JSON file from `n8n/workflows/`
 - Configure credentials for each workflow
 
-### 6. Import Grafana dashboards
+### 4. Import Grafana dashboards
 
 - Open Grafana (`https://grafana.lifeos.home`)
 - Import each JSON file from `grafana/dashboards/`
 
-### 7. Configure Homepage
+### 5. Configure Homepage
 
 - Copy files from `homepage/config/` to the Homepage config volume
 - Adjust service URLs and API keys to match your deployment
@@ -137,8 +141,9 @@ See [docs/stack.md](docs/stack.md) for rationale behind each tool selection.
 ## Security Notes
 
 - All services are protected behind Authentik SSO using OAuth2/OIDC forward auth via Traefik middleware.
-- Secrets should be managed using your cluster's secret management solution (Sealed Secrets, External Secrets Operator, Vault, etc.).
-- The provided `kubernetes/secrets/` templates use a placeholder pattern — **never commit real credentials**.
+- Secrets are stored locally in `kubernetes/secrets.yaml` (gitignored) and injected at deploy time via helmfile Go templating — **no credentials are committed to the repository**.
+- The `kubernetes/secrets.yaml.example` file documents all required secret keys.
+- The `kubernetes/secrets/secrets.yaml.template` provides Kubernetes Secret object templates for alternative secret management (Sealed Secrets, External Secrets Operator, Vault).
 - All services communicate within the cluster via internal ClusterIP services; only Traefik exposes external endpoints.
 
 ---

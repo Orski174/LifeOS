@@ -2,6 +2,8 @@
 # Chart: bjw-s/app-template
 # Image: n8nio/n8n
 # Docs: https://docs.n8n.io/hosting/installation/server-setups/kubernetes/
+#
+# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 controllers:
   main:
@@ -23,7 +25,7 @@ controllers:
           - name: DB_POSTGRESDB_USER
             value: n8n
           - name: DB_POSTGRESDB_PASSWORD
-            value: "CHANGEME_N8N_DB_PASSWORD"
+            value: {{ .Values.n8n_db_password | quote }}
 
           # Queue mode with Redis
           - name: EXECUTIONS_MODE
@@ -33,7 +35,7 @@ controllers:
           - name: QUEUE_BULL_REDIS_PORT
             value: "6379"
           - name: QUEUE_BULL_REDIS_PASSWORD
-            value: "CHANGEME_REDIS_PASSWORD"
+            value: {{ .Values.redis_password | quote }}
 
           # n8n config
           - name: N8N_HOST
@@ -45,7 +47,7 @@ controllers:
           - name: WEBHOOK_URL
             value: "https://automation.lifeos.home/"
           - name: N8N_ENCRYPTION_KEY
-            value: "CHANGEME_N8N_ENCRYPTION_KEY"
+            value: {{ .Values.n8n_encryption_key | quote }}
 
           # Auth: basic auth or OIDC
           - name: N8N_AUTH_EXCLUDE_ENDPOINTS

@@ -1,12 +1,14 @@
 # Firefly III Data Importer Helm values for LifeOS
 # Chart: firefly-iii/importer
 # Docs: https://docs.firefly-iii.org/how-to/data-importer/
+#
+# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 config:
   env:
     FIREFLY_III_URL: "http://firefly-iii.lifeos-finance.svc.cluster.local"
     VANITY_URL: "https://finance-import.lifeos.home"
-    FIREFLY_III_ACCESS_TOKEN: "CHANGEME_FIREFLY_PERSONAL_ACCESS_TOKEN"
+    FIREFLY_III_ACCESS_TOKEN: {{ .Values.firefly_personal_access_token | quote }}
     TRUSTED_PROXIES: "**"
 
 ingress:
