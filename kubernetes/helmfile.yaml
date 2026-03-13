@@ -40,6 +40,8 @@ repositories:
     url: https://charts.goauthentik.io
   - name: makeplane
     url: https://helm.plane.so
+  - name: grafana-community
+    url: https://grafana-community.github.io/helm-charts
 
 ---
 
@@ -52,14 +54,14 @@ releases:
   - name: postgresql
     namespace: lifeos-storage
     chart: bitnami/postgresql
-    version: "15.5.38"
+    version: "18.5.6"
     values:
       - helm/values/postgresql-values.yaml.gotmpl
 
   - name: redis
     namespace: lifeos-storage
     chart: bitnami/redis
-    version: "19.6.4"
+    version: "25.3.2"
     values:
       - helm/values/redis-values.yaml.gotmpl
 
@@ -95,7 +97,7 @@ releases:
   - name: plane
     namespace: lifeos-productivity
     chart: makeplane/plane-ce
-    version: "2.2.4"
+    version: "1.4.1"
     values:
       - helm/values/plane-values.yaml.gotmpl
     needs:
@@ -166,8 +168,8 @@ releases:
 
   - name: grafana
     namespace: lifeos-analytics
-    chart: bitnami/grafana
-    version: "12.1.8"
+    chart: grafana-community/grafana
+    version: "11.3.2"
     values:
       - helm/values/grafana-values.yaml.gotmpl
     needs:

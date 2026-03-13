@@ -686,6 +686,40 @@ primary:
       memory: "512Mi"
 ```
 
+### Helmfile errors: missing Plane secrets keys
+
+If you see an error like:
+
+```text
+failed to render [helm/values/plane-values.yaml.gotmpl], because of template: 
+executing "stringTemplate" at <.Values.plane_rabbitmq_password>: 
+map has no entry for key "plane_rabbitmq_password"
+```
+
+This happens when using an existing `kubernetes/secrets.yaml` that was generated
+before Plane was migrated to the official chart. The official Plane chart
+requires different secrets than the previous `app-template` wrapper.
+
+**Solution:** Regenerate secrets to include the new Plane keys:
+
+```bash
+./scripts/generate-secrets.sh
+```
+
+Or manually add these keys to `kubernetes/secrets.yaml`:
+
+```yaml
+plane_secret_key: "$(openssl rand -base64 32)"
+plane_live_secret_key: "$(openssl rand -base64 32)"
+plane_rabbitmq_password: "$(openssl rand -base64 24)"
+plane_minio_password: "$(openssl rand -base64 24)"
+```
+
+Then remove the deprecated keys:
+
+- `plane_oidc_client_id` (OIDC is now configured via Plane admin UI)
+- `plane_oidc_client_secret`
+
 ### Helmfile errors: "no matches for kind IngressRoute"
 
 Traefik must be installed (and its CRDs registered) before applying
@@ -698,6 +732,28 @@ kubectl get crd | grep traefik
 
 If Traefik CRDs are missing, re-install Traefik as described in
 [step 3](#3-install-traefik-ingress-controller).
+
+### Traefik error: middleware is not in the IngressRoute namespace
+
+If Traefik logs show errors like:
+
+```text
+Failed to create middleware keys error="middleware lifeos-core/authentik-forwardauth is not in the IngressRoute namespace ..."
+```
+
+Traefik is rejecting cross-namespace middleware references.
+
+LifeOS now defines `authentik-forwardauth` in each application namespace, so
+IngressRoutes use namespace-local middleware by name.
+
+Re-apply ingress resources:
+
+```bash
+kubectl apply -f kubernetes/ingress/ingressroutes.yaml
+```
+
+Alternative: if you prefer a single shared middleware in `lifeos-core`, enable
+Traefik CRD cross-namespace support (`providers.kubernetesCRD.allowCrossNamespace=true`).
 
 ---
 

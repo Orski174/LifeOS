@@ -1,48 +1,49 @@
 # Vikunja Helm values for LifeOS
-# Chart: vikunja/vikunja
-# Docs: https://vikunja.io/docs/
+# Chart: oci://ghcr.io/go-vikunja/helm-chart/vikunja
+# Docs: https://vikunja.io/docs/config-options/
+#
+# The chart is a wrapper around bjw-s/common. Configuration is passed via env
+# vars or a config.yml ConfigMap. See chart values.yaml for supported keys:
+# https://github.com/bjw-s/helm-charts/blob/main/charts/library/common/values.yaml
 #
 # Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 vikunja:
-  service:
-    frontendPort: 80
+  image:
+    repository: vikunja/vikunja
+    pullPolicy: IfNotPresent
 
-  # Vikunja config.yml values
-  config:
-    service:
-      JWTSecret: {{ .Values.vikunja_jwt_secret | quote }}
-      # frontendurl must match your ingress host
-      frontendurl: "https://tasks.lifeos.home"
+  # Database and app config via environment variables
+  env:
+    VIKUNJA_DATABASE_TYPE: "postgres"
+    VIKUNJA_DATABASE_HOST: "postgresql.lifeos-storage.svc.cluster.local"
+    VIKUNJA_DATABASE_DATABASE: "vikunja"
+    VIKUNJA_DATABASE_USER: "vikunja"
+    VIKUNJA_DATABASE_PASSWORD: {{ .Values.vikunja_db_password | quote }}
+    VIKUNJA_SERVICE_JWTSECRET: {{ .Values.vikunja_jwt_secret | quote }}
+    VIKUNJA_SERVICE_PUBLICURL: "https://tasks.lifeos.home"
+    VIKUNJA_MAILER_ENABLED: "false"
+    VIKUNJA_AUTH_OPENID_ENABLED: "true"
+    VIKUNJA_AUTH_OPENID_PROVIDERS_0_NAME: "Authentik"
+    VIKUNJA_AUTH_OPENID_PROVIDERS_0_AUTHURL: "https://auth.lifeos.home/application/o/vikunja/"
+    VIKUNJA_AUTH_OPENID_PROVIDERS_0_LOGOUTURL: "https://auth.lifeos.home/application/o/vikunja/end-session/"
+    VIKUNJA_AUTH_OPENID_PROVIDERS_0_CLIENTID: {{ .Values.vikunja_oidc_client_id | quote }}
+    VIKUNJA_AUTH_OPENID_PROVIDERS_0_CLIENTSECRET: {{ .Values.vikunja_oidc_client_secret | quote }}
 
+  # Persistent storage for uploaded files
+  persistence:
+    data:
+      enabled: true
+      accessMode: ReadWriteOnce
+      size: 5Gi
+      mountPath: /app/vikunja/files
+    # Disable SQLite DB persistence (using external PostgreSQL)
     database:
-      type: postgres
-      host: postgresql.lifeos-storage.svc.cluster.local
-      port: 5432
-      database: vikunja
-      user: vikunja
-      password: {{ .Values.vikunja_db_password | quote }}
-
-    mailer:
       enabled: false
 
-    auth:
-      # Enable OIDC for Authentik SSO
-      openid:
-        enabled: true
-        providers:
-          - name: Authentik
-            authurl: "https://auth.lifeos.home/application/o/vikunja/"
-            logouturl: "https://auth.lifeos.home/application/o/vikunja/end-session/"
-            clientid: {{ .Values.vikunja_oidc_client_id | quote }}
-            clientsecret: {{ .Values.vikunja_oidc_client_secret | quote }}
-
-  persistence:
-    enabled: true
-    size: 5Gi
-
   ingress:
-    enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
+    main:
+      enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
 
   resources:
     requests:

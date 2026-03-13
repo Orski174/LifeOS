@@ -1,11 +1,14 @@
 # Grafana Helm values for LifeOS
-# Chart: grafana/grafana
-# Docs: https://github.com/grafana/helm-charts
+# Chart: grafana-community/grafana
+# Docs: https://github.com/grafana-community/helm-charts/tree/main/charts/grafana
 #
 # Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
 
 adminUser: admin
 adminPassword: {{ .Values.grafana_admin_password | quote }}
+
+envRenderSecret:
+  GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: {{ .Values.grafana_oidc_client_secret | quote }}
 
 grafana.ini:
   server:
@@ -18,7 +21,7 @@ grafana.ini:
     name: Authentik
     allow_sign_up: true
     client_id: {{ .Values.grafana_oidc_client_id | quote }}
-    client_secret: {{ .Values.grafana_oidc_client_secret | quote }}
+    client_secret: $__env{GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET}
     scopes: openid profile email
     auth_url: "https://auth.lifeos.home/application/o/authorize/"
     token_url: "https://auth.lifeos.home/application/o/token/"
@@ -27,6 +30,8 @@ grafana.ini:
   security:
     allow_embedding: true
     cookie_secure: true
+  metrics:
+    enabled: false
   users:
     allow_sign_up: false
 
@@ -36,6 +41,7 @@ datasources:
     datasources:
       - name: LifeOS Analytics (PostgreSQL)
         type: postgres
+        uid: lifeos-analytics-pg
         url: postgresql.lifeos-storage.svc.cluster.local:5432
         database: lifeos_metrics
         user: lifeos_analytics
@@ -45,23 +51,11 @@ datasources:
           sslmode: disable
           postgresVersion: 1500
           timescaledb: false
+          maxOpenConns: 10
+          maxIdleConns: 2
+          connMaxLifetime: 14400
         isDefault: true
-
-dashboardProviders:
-  dashboardproviders.yaml:
-    apiVersion: 1
-    providers:
-      - name: lifeos
-        orgId: 1
-        folder: LifeOS
-        type: file
-        disableDeletion: false
         editable: true
-        options:
-          path: /var/lib/grafana/dashboards/lifeos
-
-dashboards:
-  lifeos: {}  # Dashboards imported manually via UI or mounted via ConfigMap
 
 persistence:
   enabled: true
@@ -77,3 +71,6 @@ resources:
   limits:
     memory: 512Mi
     cpu: 500m
+
+serviceMonitor:
+  enabled: false

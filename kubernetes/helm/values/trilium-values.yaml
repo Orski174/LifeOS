@@ -34,6 +34,7 @@ persistence:
   data:
     enabled: true
     type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
     size: 10Gi
     globalMounts:
       - path: /home/node/trilium-data
@@ -41,3 +42,11 @@ persistence:
 ingress:
   main:
     enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
+    hosts:
+      - host: notes.lifeos.home
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http

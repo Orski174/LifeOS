@@ -313,9 +313,9 @@ PostgreSQL: INSERT INTO goal_metrics (upsert by week_start+epic_id)
 
 ## Grafana Datasource Configuration
 
-The Grafana `lifeos-analytics` datasource connects to the `lifeos_metrics`
-PostgreSQL database. See `grafana/datasources/postgresql.yaml` for the
-provisioning configuration.
+The Grafana `LifeOS Analytics (PostgreSQL)` datasource (UID
+`lifeos-analytics-pg`) connects to the `lifeos_metrics` PostgreSQL database.
+See `grafana/datasources/postgresql.yaml` for the provisioning configuration.
 
 ---
 

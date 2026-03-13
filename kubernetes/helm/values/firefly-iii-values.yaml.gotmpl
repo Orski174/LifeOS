@@ -8,7 +8,7 @@ config:
   env:
     # Application
     APP_URL: "https://finance.lifeos.home"
-    APP_KEY: {{ .Values.firefly_app_key | quote }}
+    APP_KEY: {{ printf "base64:%s" .Values.firefly_app_key | quote }}
     TRUSTED_PROXIES: "**"
 
     # Database
@@ -17,7 +17,6 @@ config:
     DB_PORT: "5432"
     DB_DATABASE: firefly
     DB_USERNAME: firefly
-    DB_PASSWORD: {{ .Values.firefly_db_password | quote }}
 
     # Auth: Authentik OIDC
     AUTHENTICATION_GUARD: remote_user_guard
@@ -33,6 +32,10 @@ config:
     # Session
     COOKIE_SECURE: "true"
     COOKIE_DOMAIN: "lifeos.home"
+
+secrets:
+  env:
+    DB_PASSWORD: {{ .Values.firefly_db_password | quote }}
 
 ingress:
   enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/

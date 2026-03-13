@@ -94,7 +94,8 @@ PLANE_MINIO_PASSWORD="$(rand_base64 24)"
 NEXTCLOUD_ADMIN_PASSWORD="$(rand_base64 24)"
 
 # Firefly III
-# Firefly requires exactly 32 bytes for APP_KEY (base64 encoded = 44 chars)
+# Firefly/Laravel requires a 32-byte APP_KEY; the chart adds the required
+# "base64:" prefix around this raw base64 value.
 FIREFLY_APP_KEY="$(openssl rand -base64 32 | tr -d '\n')"
 FIREFLY_PERSONAL_ACCESS_TOKEN="$(rand_base64 48)"
 
