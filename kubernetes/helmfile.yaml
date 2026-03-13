@@ -38,6 +38,8 @@ repositories:
     url: https://charts.bitnami.com/bitnami
   - name: authentik
     url: https://charts.goauthentik.io
+  - name: trilium
+    url: https://triliumnext.github.io/helm-charts
   - name: makeplane
     url: https://helm.plane.so
   - name: grafana-community
@@ -74,7 +76,7 @@ releases:
   - name: authentik
     namespace: lifeos-core
     chart: authentik/authentik
-    version: "2024.12.3"
+    version: "2026.2.1"
     values:
       - helm/values/authentik-values.yaml.gotmpl
     needs:
@@ -107,8 +109,8 @@ releases:
 
   - name: trilium
     namespace: lifeos-productivity
-    chart: bjw-s/app-template
-    version: "3.6.0"
+    chart: trilium/trilium
+    version: "1.3.0"
     values:
       - helm/values/trilium-values.yaml
 
@@ -133,7 +135,7 @@ releases:
   - name: firefly-iii
     namespace: lifeos-finance
     chart: firefly-iii/firefly-iii
-    version: "1.5.0"
+    version: "1.9.12"
     values:
       - helm/values/firefly-iii-values.yaml.gotmpl
     needs:
@@ -142,7 +144,7 @@ releases:
   - name: firefly-iii-importer
     namespace: lifeos-finance
     chart: firefly-iii/importer
-    version: "1.4.1"
+    version: "1.5.1"
     values:
       - helm/values/firefly-iii-importer-values.yaml.gotmpl
     needs:
@@ -154,8 +156,8 @@ releases:
 
   - name: n8n
     namespace: lifeos-automation
-    chart: bjw-s/app-template
-    version: "3.6.0"
+    chart: oci://8gears.container-registry.com/library/n8n
+    version: "2.0.1"
     values:
       - helm/values/n8n-values.yaml.gotmpl
     needs:
@@ -182,7 +184,7 @@ releases:
   - name: ntfy
     namespace: lifeos-notify
     chart: bjw-s/app-template
-    version: "3.6.0"
+    version: "4.6.2"
     values:
       - helm/values/ntfy-values.yaml
 
@@ -193,6 +195,6 @@ releases:
   - name: homepage
     namespace: lifeos-core
     chart: bjw-s/app-template
-    version: "3.6.0"
+    version: "4.6.2"
     values:
       - helm/values/homepage-values.yaml

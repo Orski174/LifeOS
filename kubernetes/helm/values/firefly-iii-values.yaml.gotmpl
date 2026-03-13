@@ -1,5 +1,5 @@
 # Firefly III Helm values for LifeOS
-# Chart: firefly-iii/firefly-iii
+# Chart: firefly-iii/firefly-iii v1.9.12
 # Docs: https://docs.firefly-iii.org/how-to/firefly-iii/installation/helm/
 #
 # Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
@@ -8,7 +8,6 @@ config:
   env:
     # Application
     APP_URL: "https://finance.lifeos.home"
-    APP_KEY: {{ printf "base64:%s" .Values.firefly_app_key | quote }}
     TRUSTED_PROXIES: "**"
 
     # Database
@@ -34,6 +33,8 @@ config:
     COOKIE_DOMAIN: "lifeos.home"
 
 secrets:
+  # APP_KEY: dedicated key in 1.9.x — replaces putting it in config.env
+  appKey: {{ printf "base64:%s" .Values.firefly_app_key | quote }}
   env:
     DB_PASSWORD: {{ .Values.firefly_db_password | quote }}
 
@@ -43,7 +44,7 @@ ingress:
 persistence:
   enabled: true
   storageClassName: ""  # Use default storage class
-  size: 1Gi  # Only for upload files; data is in PostgreSQL
+  storage: 1Gi  # Only for upload files; data is in PostgreSQL
 
 resources:
   requests:

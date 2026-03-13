@@ -1,20 +1,18 @@
 # TriliumNext Notes Helm values for LifeOS
-# Chart: bjw-s/app-template
-# Image: zadam/trilium or triliumnext/notes
-# Docs: https://github.com/TriliumNext/Notes
+# Chart: trilium/trilium (official TriliumNext chart)
+# Image: triliumnext/notes
+# Docs: https://github.com/TriliumNext/helm-charts
+# Chart schema inherits from bjw-s common library 3.3.2
 
+# Override image tag to get TriliumNext 0.102.1
 controllers:
   main:
     containers:
-      main:
+      trilium:
         image:
           repository: triliumnext/notes
-          tag: "latest"
-        env:
-          - name: TRILIUM_DATA_DIR
-            value: /home/node/trilium-data
-          - name: TRILIUM_PORT
-            value: "8080"
+          tag: "v0.102.1"
+          pullPolicy: IfNotPresent
         resources:
           requests:
             memory: 256Mi
@@ -23,16 +21,22 @@ controllers:
             memory: 1Gi
             cpu: 500m
 
-service:
-  main:
-    controller: main
-    ports:
-      http:
-        port: 8080
+# config.ini settings provided natively by the TriliumNext chart
+configini:
+  general:
+    instanceName: "LifeOS Notes"
+    noAuthentication: false
+    noBackup: false
+  network:
+    host: "0.0.0.0"
+    port: 8080
+    https: false
+    certPath: ""
+    keyPath: ""
+    trustedReverseProxy: true
 
 persistence:
   data:
-    enabled: true
     type: persistentVolumeClaim
     accessMode: ReadWriteOnce
     size: 10Gi

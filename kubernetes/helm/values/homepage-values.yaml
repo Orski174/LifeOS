@@ -1,15 +1,22 @@
 # Homepage Helm values for LifeOS
-# Chart: bjw-s/app-template
+# Chart: bjw-s/app-template 4.6.2
 # Image: ghcr.io/gethomepage/homepage
 # Docs: https://gethomepage.dev/
 
+# ServiceAccount and RBAC for kubernetes widget
+# app-template 4.x uses a map syntax; reference it via identifier in the controller
+serviceAccount:
+  homepage: {}
+
 controllers:
   main:
+    serviceAccount:
+      identifier: homepage
     containers:
       main:
         image:
           repository: ghcr.io/gethomepage/homepage
-          tag: "latest"
+          tag: "v1.10.1"
         env:
           - name: TZ
             value: "America/New_York"  # Change to your timezone
@@ -30,7 +37,6 @@ service:
 
 persistence:
   config:
-    enabled: true
     type: persistentVolumeClaim
     accessMode: ReadWriteOnce
     size: 1Gi
@@ -48,8 +54,3 @@ ingress:
             service:
               identifier: main
               port: http
-
-# ServiceAccount and RBAC for kubernetes widget (optional)
-serviceAccount:
-  create: true
-  name: homepage
