@@ -11,16 +11,10 @@
 #   - Kubernetes cluster (1.26+) with kubectl configured
 #   - Traefik ingress controller deployed
 #   - helmfile (https://helmfile.readthedocs.io/)
-#   - Copy secrets.yaml.example to secrets.yaml and fill in credentials
+#   - Apply kubernetes/secrets.yaml to create namespace-local secrets
 #
-# Secrets are loaded from secrets.yaml (gitignored) and injected
-# into .yaml.gotmpl values files via {{ .Values.<key> }} templating.
-# See secrets.yaml.example for all required keys.
-
-environments:
-  default:
-    values:
-      - secrets.yaml
+# Secrets are consumed directly by charts via existing Secret references
+# (no helmfile value templating from secrets.yaml).
 
 helmDefaults:
   createNamespace: true

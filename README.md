@@ -37,7 +37,7 @@ LifeOS/
 ├── kubernetes/                    # All Kubernetes deployment manifests
 │   ├── namespaces.yaml            # Namespace definitions
 │   ├── helmfile.yaml              # Helmfile — deploys all releases (including Authentik)
-│   ├── secrets.yaml.example       # Template for local secrets (copy to secrets.yaml)
+│   ├── secrets.yaml.example       # Kubernetes Secret manifest template
 │   ├── helm/
 │   │   └── values/                # Per-service Helm values (.yaml.gotmpl = templated)
 │   ├── ingress/                   # Traefik IngressRoute configs
@@ -67,14 +67,15 @@ LifeOS/
 ### 1. Configure your secrets
 
 ```bash
-# Copy the secrets template and fill in your credentials
-cd kubernetes
-cp secrets.yaml.example secrets.yaml
-# Edit secrets.yaml with your actual passwords, keys, and OIDC credentials
+# Generate secrets manifests (recommended)
+./scripts/generate-secrets.sh
+
+# Apply namespace-local Kubernetes Secrets
+kubectl apply -f kubernetes/secrets.yaml
 ```
 
 > **Note:** `secrets.yaml` is gitignored — it will never be committed to the repository.
-> All values files reference secrets via helmfile Go templating (`{{ .Values.<key> }}`).
+> Helm values consume these secrets via existing-secret references.
 
 ### 2. Deploy all services via Helmfile (idempotent)
 
@@ -122,7 +123,7 @@ deploying the full LifeOS stack into a local
 
 - KinD cluster setup with host-port mapping
 - Traefik ingress installation
-- Automated secret and OIDC credential generation (`scripts/generate-secrets.sh`)
+- Automated Kubernetes secret and OIDC credential generation (`scripts/generate-secrets.sh`)
 - Self-signed TLS certificate creation
 - Helmfile deployment walkthrough
 - Post-deploy Authentik OIDC configuration
@@ -157,8 +158,8 @@ See [docs/stack.md](docs/stack.md) for rationale behind each tool selection.
 ## Security Notes
 
 - All services are protected behind Authentik SSO using OAuth2/OIDC forward auth via Traefik middleware.
-- Secrets are stored locally in `kubernetes/secrets.yaml` (gitignored) and injected at deploy time via helmfile Go templating — **no credentials are committed to the repository**.
-- The `kubernetes/secrets.yaml.example` file documents all required secret keys.
+- Secrets are stored in namespace-local Kubernetes Secret resources from `kubernetes/secrets.yaml` (gitignored) — **no credentials are committed to the repository**.
+- The `kubernetes/secrets.yaml.example` file documents all required Secret objects/keys.
 - The `kubernetes/secrets/secrets.yaml.template` provides Kubernetes Secret object templates for alternative secret management (Sealed Secrets, External Secrets Operator, Vault).
 - All services communicate within the cluster via internal ClusterIP services; only Traefik exposes external endpoints.
 

@@ -2,7 +2,7 @@
 # Chart: makeplane/plane-ce
 # Docs: https://github.com/makeplane/helm-charts/tree/master/charts/plane-ce
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from namespace-local Kubernetes Secrets.
 # Note: OIDC/SSO with Authentik must be configured via the Plane admin UI
 #       after initial deployment at https://plane.lifeos.home/god-mode/
 
@@ -26,7 +26,7 @@ redis:
 rabbitmq:
   local_setup: true
   default_user: plane
-  default_password: {{ .Values.plane_rabbitmq_password | quote }}
+  default_password: "managed-via-secret"
   storageClass: ""
   volumeSize: 100Mi
 
@@ -34,7 +34,7 @@ rabbitmq:
 minio:
   local_setup: true
   root_user: "plane-minio"
-  root_password: {{ .Values.plane_minio_password | quote }}
+  root_password: "managed-via-secret"
   storageClass: ""
   volumeSize: 5Gi
 
@@ -101,16 +101,18 @@ beatworker:
   memoryRequest: 64Mi
   pullPolicy: IfNotPresent
 
+external_secrets:
+  rabbitmq_existingSecret: plane-rabbitmq-secrets
+  doc_store_existingSecret: plane-doc-store-secrets
+  app_env_existingSecret: plane-app-secrets
+  live_env_existingSecret: plane-live-secrets
+
 env:
   # Remote PostgreSQL - shared LifeOS instance
-  pgdb_remote_url: "postgresql://plane:{{ .Values.plane_db_password }}@postgresql.lifeos-storage.svc.cluster.local:5432/plane"
+  pgdb_remote_url: ""
 
   # Remote Redis - shared LifeOS instance
-  remote_redis_url: "redis://:{{ .Values.redis_password }}@redis-master.lifeos-storage.svc.cluster.local:6379"
-
-  # Application secret keys
-  secret_key: {{ .Values.plane_secret_key | quote }}
-  live_server_secret_key: {{ .Values.plane_live_secret_key | quote }}
+  remote_redis_url: ""
 
   # CORS
   cors_allowed_origins: "https://plane.lifeos.home"

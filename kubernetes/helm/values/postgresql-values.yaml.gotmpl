@@ -4,11 +4,12 @@
 # Creates a shared PostgreSQL instance with separate databases
 # for each LifeOS service.
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-storage-secrets Kubernetes Secret.
 
 auth:
-  postgresPassword: {{ .Values.postgres_superuser_password | quote }}
-  existingSecret: ""
+  existingSecret: lifeos-storage-secrets
+  secretKeys:
+    adminPasswordKey: postgres-password
 
 primary:
   persistence:
@@ -24,36 +25,43 @@ primary:
       memory: 1Gi
       cpu: 500m
 
+  extraEnvVarsSecret: lifeos-storage-secrets
+
   initdb:
     scripts:
-      init-lifeos-databases.sql: |
+      init-lifeos-databases.sh: |
+        #!/bin/bash
+        set -euo pipefail
+
+        psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname "postgres" <<EOSQL
         -- Vikunja
-        CREATE USER vikunja WITH PASSWORD '{{ .Values.vikunja_db_password }}';
+        CREATE USER vikunja WITH PASSWORD '${vikunja_db_password}';
         CREATE DATABASE vikunja OWNER vikunja;
 
         -- Plane
-        CREATE USER plane WITH PASSWORD '{{ .Values.plane_db_password }}';
+        CREATE USER plane WITH PASSWORD '${plane_db_password}';
         CREATE DATABASE plane OWNER plane;
 
         -- Nextcloud
-        CREATE USER nextcloud WITH PASSWORD '{{ .Values.nextcloud_db_password }}';
+        CREATE USER nextcloud WITH PASSWORD '${nextcloud_db_password}';
         CREATE DATABASE nextcloud OWNER nextcloud;
 
         -- Firefly III
-        CREATE USER firefly WITH PASSWORD '{{ .Values.firefly_db_password }}';
+        CREATE USER firefly WITH PASSWORD '${firefly_db_password}';
         CREATE DATABASE firefly OWNER firefly;
 
         -- n8n
-        CREATE USER n8n WITH PASSWORD '{{ .Values.n8n_db_password }}';
+        CREATE USER n8n WITH PASSWORD '${n8n_db_password}';
         CREATE DATABASE n8n OWNER n8n;
 
         -- Authentik
-        CREATE USER authentik WITH PASSWORD '{{ .Values.authentik_db_password }}';
+        CREATE USER authentik WITH PASSWORD '${authentik_db_password}';
         CREATE DATABASE authentik OWNER authentik;
 
         -- LifeOS Analytics
-        CREATE USER lifeos_analytics WITH PASSWORD '{{ .Values.analytics_db_password }}';
+        CREATE USER lifeos_analytics WITH PASSWORD '${analytics_db_password}';
         CREATE DATABASE lifeos_metrics OWNER lifeos_analytics;
+        EOSQL
 
 metrics:
   enabled: false

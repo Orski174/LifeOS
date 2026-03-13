@@ -6,7 +6,7 @@
 # e.g. db.type -> DB_TYPE, n8n.encryption_key -> N8N_ENCRYPTION_KEY
 # Secrets go under main.secret — same transformation, stored in a K8s Secret.
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-automation-secrets Kubernetes Secret.
 
 main:
   config:
@@ -41,16 +41,22 @@ main:
     generic:
       timezone: "America/New_York"  # Change to your timezone
 
-  secret:
-    db:
-      postgresdb:
-        password: {{ .Values.n8n_db_password | quote }}
-    n8n:
-      encryption_key: {{ .Values.n8n_encryption_key | quote }}
-    queue:
-      bull:
-        redis:
-          password: {{ .Values.redis_password | quote }}
+  extraEnv:
+    DB_POSTGRESDB_PASSWORD:
+      valueFrom:
+        secretKeyRef:
+          name: lifeos-automation-secrets
+          key: n8n-db-password
+    N8N_ENCRYPTION_KEY:
+      valueFrom:
+        secretKeyRef:
+          name: lifeos-automation-secrets
+          key: n8n-encryption-key
+    QUEUE_BULL_REDIS_PASSWORD:
+      valueFrom:
+        secretKeyRef:
+          name: lifeos-automation-secrets
+          key: redis-password
 
   persistence:
     enabled: true

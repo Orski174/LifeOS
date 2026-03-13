@@ -6,7 +6,7 @@
 # vars or a config.yml ConfigMap. See chart values.yaml for supported keys:
 # https://github.com/bjw-s/helm-charts/blob/main/charts/library/common/values.yaml
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-productivity-secrets Kubernetes Secret.
 
 vikunja:
   image:
@@ -14,21 +14,21 @@ vikunja:
     pullPolicy: IfNotPresent
 
   # Database and app config via environment variables
+  envFrom:
+    - secretRef:
+        name: lifeos-productivity-secrets
+
   env:
     VIKUNJA_DATABASE_TYPE: "postgres"
     VIKUNJA_DATABASE_HOST: "postgresql.lifeos-storage.svc.cluster.local"
     VIKUNJA_DATABASE_DATABASE: "vikunja"
     VIKUNJA_DATABASE_USER: "vikunja"
-    VIKUNJA_DATABASE_PASSWORD: {{ .Values.vikunja_db_password | quote }}
-    VIKUNJA_SERVICE_JWTSECRET: {{ .Values.vikunja_jwt_secret | quote }}
     VIKUNJA_SERVICE_PUBLICURL: "https://tasks.lifeos.home"
     VIKUNJA_MAILER_ENABLED: "false"
     VIKUNJA_AUTH_OPENID_ENABLED: "true"
     VIKUNJA_AUTH_OPENID_PROVIDERS_0_NAME: "Authentik"
     VIKUNJA_AUTH_OPENID_PROVIDERS_0_AUTHURL: "https://auth.lifeos.home/application/o/vikunja/"
     VIKUNJA_AUTH_OPENID_PROVIDERS_0_LOGOUTURL: "https://auth.lifeos.home/application/o/vikunja/end-session/"
-    VIKUNJA_AUTH_OPENID_PROVIDERS_0_CLIENTID: {{ .Values.vikunja_oidc_client_id | quote }}
-    VIKUNJA_AUTH_OPENID_PROVIDERS_0_CLIENTSECRET: {{ .Values.vikunja_oidc_client_secret | quote }}
 
   # Persistent storage for uploaded files
   persistence:

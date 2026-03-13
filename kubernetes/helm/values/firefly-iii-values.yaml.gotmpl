@@ -2,9 +2,11 @@
 # Chart: firefly-iii/firefly-iii v1.9.12
 # Docs: https://docs.firefly-iii.org/how-to/firefly-iii/installation/helm/
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-finance-secrets Kubernetes Secret.
 
 config:
+  existingSecret: lifeos-finance-secrets
+
   env:
     # Application
     APP_URL: "https://finance.lifeos.home"
@@ -31,12 +33,6 @@ config:
     # Session
     COOKIE_SECURE: "true"
     COOKIE_DOMAIN: "lifeos.home"
-
-secrets:
-  # APP_KEY: dedicated key in 1.9.x — replaces putting it in config.env
-  appKey: {{ printf "base64:%s" .Values.firefly_app_key | quote }}
-  env:
-    DB_PASSWORD: {{ .Values.firefly_db_password | quote }}
 
 ingress:
   enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/

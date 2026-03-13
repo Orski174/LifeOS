@@ -196,9 +196,9 @@ ping -c 1 auth.lifeos.home
 
 ## 5. Generate all secrets (including OIDC)
 
-LifeOS uses a local `kubernetes/secrets.yaml` file (gitignored) to supply all
-passwords and keys to Helmfile at deploy time. A script is provided to generate
-every required value automatically.
+LifeOS uses a local `kubernetes/secrets.yaml` file (gitignored) containing
+Kubernetes `Secret` manifests. A script is provided to generate every required
+value automatically.
 
 ### Run the generator script
 
@@ -212,11 +212,12 @@ The script:
 1. Generates cryptographically random passwords for every PostgreSQL database,
    Redis, and application secret using `openssl rand`.
 2. Generates **OIDC client IDs** (UUIDs) and **OIDC client secrets** (random
-   base64 strings) for Vikunja, Plane, and Grafana.
+  base64 strings) for Vikunja and Grafana.
 3. Generates Authentik bootstrap credentials (secret key, admin password, API
    token, and admin email).
 4. Writes a fully populated `kubernetes/secrets.yaml`.
-5. Prints a summary of the OIDC and bootstrap credentials to the terminal —
+5. You apply those secrets with `kubectl apply -f kubernetes/secrets.yaml`.
+6. Prints a summary of the OIDC and bootstrap credentials to the terminal —
    **record these values**, as you will enter them into Authentik in
    [step 9](#9-configure-authentik-post-deploy).
 
@@ -226,7 +227,7 @@ The OIDC `client_id` and `client_secret` pairs are **pre-generated
 placeholders** — you are choosing the credentials that Authentik will be
 configured to accept, rather than letting Authentik generate them for you. This
 approach lets the entire stack deploy without a running Authentik instance; the
-OIDC-dependent services (Vikunja, Plane, Grafana) will start up but will report
+OIDC-dependent services (Vikunja, Grafana) will start up but will report
 authentication errors until you complete [step 9](#9-configure-authentik-post-deploy).
 
 ### Manual generation (alternative)
@@ -246,6 +247,9 @@ uuidgen | tr '[:upper:]' '[:lower:]'
 
 # OIDC client secrets
 openssl rand -base64 32
+
+# Then apply the manifest
+kubectl apply -f kubernetes/secrets.yaml
 ```
 
 ---
@@ -335,6 +339,7 @@ sudo update-ca-certificates
 ### Full deployment
 
 ```bash
+kubectl apply -f kubernetes/secrets.yaml
 cd kubernetes
 helmfile apply
 ```
@@ -499,21 +504,17 @@ In the Authentik admin interface:
 |---|---|
 | Name | `vikunja` |
 | Client type | Confidential |
-| Client ID | value of `vikunja_oidc_client_id` from `kubernetes/secrets.yaml` |
-| Client Secret | value of `vikunja_oidc_client_secret` from `kubernetes/secrets.yaml` |
+| Client ID | value of `VIKUNJA_AUTH_OPENID_PROVIDERS_0_CLIENTID` in secret `lifeos-productivity-secrets` |
+| Client Secret | value of `VIKUNJA_AUTH_OPENID_PROVIDERS_0_CLIENTSECRET` in secret `lifeos-productivity-secrets` |
 | Redirect URIs | `https://tasks.lifeos.home/auth/openid/authentik` |
 | Signing Key | (select the default `authentik Self-signed Certificate`) |
 
 #### Plane provider
 
-| Field | Value |
-|---|---|
-| Name | `plane` |
-| Client type | Confidential |
-| Client ID | value of `plane_oidc_client_id` from `kubernetes/secrets.yaml` |
-| Client Secret | value of `plane_oidc_client_secret` from `kubernetes/secrets.yaml` |
-| Redirect URIs | `https://plane.lifeos.home/auth/oidc/callback/` |
-| Signing Key | (select the default `authentik Self-signed Certificate`) |
+Plane OIDC is currently configured in the Plane UI (`/god-mode/`) after first
+login and is not pre-wired in Helm values.
+
+Use your own generated credentials in Authentik and mirror them in Plane UI.
 
 #### Grafana provider
 
@@ -521,8 +522,8 @@ In the Authentik admin interface:
 |---|---|
 | Name | `grafana` |
 | Client type | Confidential |
-| Client ID | value of `grafana_oidc_client_id` from `kubernetes/secrets.yaml` |
-| Client Secret | value of `grafana_oidc_client_secret` from `kubernetes/secrets.yaml` |
+| Client ID | value of `grafana-oidc-client-id` in secret `lifeos-analytics-secrets` |
+| Client Secret | value of `grafana-oidc-client-secret` in secret `lifeos-analytics-secrets` |
 | Redirect URIs | `https://grafana.lifeos.home/login/generic_oauth` |
 | Signing Key | (select the default `authentik Self-signed Certificate`) |
 
@@ -635,11 +636,12 @@ kind load docker-image ghcr.io/goauthentik/server:2024.12.3 --name lifeos
 
 ### OIDC redirect loops
 
-This happens when the client ID or client secret in `kubernetes/secrets.yaml`
-does not match what is configured in Authentik. Double-check:
+This happens when the client ID or client secret in Kubernetes Secrets does not
+match what is configured in Authentik. Double-check:
 
 ```bash
-grep -E "oidc_client" kubernetes/secrets.yaml
+kubectl get secret lifeos-productivity-secrets -n lifeos-productivity -o yaml | grep -E "VIKUNJA_AUTH_OPENID_PROVIDERS_0_CLIENT(ID|SECRET)"
+kubectl get secret lifeos-analytics-secrets -n lifeos-analytics -o yaml | grep -E "grafana-oidc-client-(id|secret)"
 ```
 
 Compare these values with the Authentik provider configuration under
@@ -688,17 +690,8 @@ primary:
 
 ### Helmfile errors: missing Plane secrets keys
 
-If you see an error like:
-
-```text
-failed to render [helm/values/plane-values.yaml.gotmpl], because of template: 
-executing "stringTemplate" at <.Values.plane_rabbitmq_password>: 
-map has no entry for key "plane_rabbitmq_password"
-```
-
-This happens when using an existing `kubernetes/secrets.yaml` that was generated
-before Plane was migrated to the official chart. The official Plane chart
-requires different secrets than the previous `app-template` wrapper.
+If you see startup failures in Plane components related to missing environment
+variables or credentials, your namespace secrets likely need regeneration.
 
 **Solution:** Regenerate secrets to include the new Plane keys:
 
@@ -706,16 +699,12 @@ requires different secrets than the previous `app-template` wrapper.
 ./scripts/generate-secrets.sh
 ```
 
-Or manually add these keys to `kubernetes/secrets.yaml`:
+Then re-apply secrets and redeploy Plane:
 
-```yaml
-plane_secret_key: "$(openssl rand -base64 32)"
-plane_live_secret_key: "$(openssl rand -base64 32)"
-plane_rabbitmq_password: "$(openssl rand -base64 24)"
-plane_minio_password: "$(openssl rand -base64 24)"
+```bash
+kubectl apply -f kubernetes/secrets.yaml
+cd kubernetes && helmfile apply -l name=plane
 ```
-
-Then remove the deprecated keys:
 
 - `plane_oidc_client_id` (OIDC is now configured via Plane admin UI)
 - `plane_oidc_client_secret`

@@ -2,13 +2,26 @@
 # Chart: grafana-community/grafana
 # Docs: https://github.com/grafana-community/helm-charts/tree/main/charts/grafana
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-analytics-secrets Kubernetes Secret.
 
-adminUser: admin
-adminPassword: {{ .Values.grafana_admin_password | quote }}
+admin:
+  existingSecret: lifeos-analytics-secrets
+  userKey: admin-user
+  passwordKey: admin-password
 
-envRenderSecret:
-  GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: {{ .Values.grafana_oidc_client_secret | quote }}
+envValueFrom:
+  GF_AUTH_GENERIC_OAUTH_CLIENT_ID:
+    secretKeyRef:
+      name: lifeos-analytics-secrets
+      key: grafana-oidc-client-id
+  GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+    secretKeyRef:
+      name: lifeos-analytics-secrets
+      key: grafana-oidc-client-secret
+  LIFEOS_ANALYTICS_DB_PASSWORD:
+    secretKeyRef:
+      name: lifeos-analytics-secrets
+      key: analytics-db-password
 
 grafana.ini:
   server:
@@ -20,7 +33,7 @@ grafana.ini:
     enabled: true
     name: Authentik
     allow_sign_up: true
-    client_id: {{ .Values.grafana_oidc_client_id | quote }}
+    client_id: $__env{GF_AUTH_GENERIC_OAUTH_CLIENT_ID}
     client_secret: $__env{GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET}
     scopes: openid profile email
     auth_url: "https://auth.lifeos.home/application/o/authorize/"
@@ -46,7 +59,7 @@ datasources:
         database: lifeos_metrics
         user: lifeos_analytics
         secureJsonData:
-          password: {{ .Values.analytics_db_password | quote }}
+          password: $__env{LIFEOS_ANALYTICS_DB_PASSWORD}
         jsonData:
           sslmode: disable
           postgresVersion: 1500

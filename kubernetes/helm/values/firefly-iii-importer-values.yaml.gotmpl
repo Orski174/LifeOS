@@ -2,14 +2,14 @@
 # Chart: firefly-iii/importer v1.5.1
 # Docs: https://docs.firefly-iii.org/how-to/data-importer/
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-finance-secrets Kubernetes Secret.
 
 # Dedicated first-class keys in the 1.5.x chart
 fireflyiii:
   url: "http://firefly-iii.lifeos-finance.svc.cluster.local"
   vanityUrl: "https://finance-import.lifeos.home"
   auth:
-    accessToken: {{ .Values.firefly_personal_access_token | quote }}
+    existingSecret: lifeos-finance-secrets
 
 trustedProxies: "**"
 

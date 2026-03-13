@@ -2,7 +2,7 @@
 # Chart: nextcloud/nextcloud
 # Docs: https://github.com/nextcloud/helm
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-calendar-secrets Kubernetes Secret.
 
 image:
   repository: nextcloud
@@ -12,7 +12,11 @@ image:
 nextcloud:
   host: calendar.lifeos.home
   username: admin
-  password: {{ .Values.nextcloud_admin_password | quote }}
+  existingSecret:
+    enabled: true
+    secretName: lifeos-calendar-secrets
+    usernameKey: nextcloud-admin-username
+    passwordKey: nextcloud-admin-password
 
   # Optional: configure email
   mail:
@@ -41,18 +45,23 @@ externalDatabase:
   port: 5432
   database: nextcloud
   user: nextcloud
-  password: {{ .Values.nextcloud_db_password | quote }}
   existingSecret:
-    enabled: false
+    enabled: true
+    secretName: lifeos-calendar-secrets
+    usernameKey: nextcloud-db-username
+    passwordKey: nextcloud-db-password
 
 redis:
   enabled: false
 
-externalCache:
+externalRedis:
   enabled: true
   host: redis-master.lifeos-storage.svc.cluster.local
-  port: 6379
-  password: {{ .Values.redis_password | quote }}
+  port: "6379"
+  existingSecret:
+    enabled: true
+    secretName: lifeos-calendar-secrets
+    passwordKey: redis-password
 
 persistence:
   enabled: true

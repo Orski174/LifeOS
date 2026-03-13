@@ -4,13 +4,14 @@
 # Shared Redis instance for Nextcloud sessions/cache,
 # Plane background workers, and n8n queue.
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-storage-secrets Kubernetes Secret.
 
 architecture: standalone
 
 auth:
   enabled: true
-  password: {{ .Values.redis_password | quote }}
+  existingSecret: lifeos-storage-secrets
+  existingSecretPasswordKey: redis-password
 
 master:
   persistence:

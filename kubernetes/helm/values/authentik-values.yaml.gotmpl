@@ -2,30 +2,12 @@
 # Chart: authentik/authentik
 # Docs: https://docs.goauthentik.io/docs/install-config/install/kubernetes
 #
-# Secrets are injected from kubernetes/secrets.yaml via helmfile templating.
+# Secrets are read from the lifeos-core-secrets Kubernetes Secret.
 # Uses the shared PostgreSQL and Redis instances in lifeos-storage.
 
 authentik:
-  secret_key: {{ .Values.authentik_secret_key | quote }}
-
-  # Bootstrap credentials — used on first install only
-  bootstrap_password: {{ .Values.authentik_bootstrap_password | quote }}
-  bootstrap_token: {{ .Values.authentik_bootstrap_token | quote }}
-  bootstrap_email: {{ .Values.authentik_bootstrap_email | quote }}
-
-  postgresql:
-    host: postgresql.lifeos-storage.svc.cluster.local
-    port: 5432
-    name: authentik
-    user: authentik
-    password: {{ .Values.authentik_db_password | quote }}
-
-  redis:
-    host: redis-master.lifeos-storage.svc.cluster.local
-    password: {{ .Values.redis_password | quote }}
-
-  error_reporting:
-    enabled: false
+  existingSecret:
+    secretName: lifeos-core-secrets
 
 server:
   replicas: 1
