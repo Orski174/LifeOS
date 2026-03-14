@@ -52,25 +52,26 @@ grafana.ini:
 
 datasources:
   datasources.yaml:
-    apiVersion: 1
-    datasources:
-      - name: LifeOS Analytics (PostgreSQL)
-        type: postgres
-        uid: lifeos-analytics-pg
-        url: postgresql.lifeos-storage.svc.cluster.local:5432
-        database: lifeos_metrics
-        user: lifeos_analytics
-        secureJsonData:
-          password: $__env{LIFEOS_ANALYTICS_DB_PASSWORD}
-        jsonData:
-          sslmode: disable
-          postgresVersion: 1500
-          timescaledb: false
-          maxOpenConns: 10
-          maxIdleConns: 2
-          connMaxLifetime: 14400
-        isDefault: true
-        editable: true
+    # Source: grafana/datasources/postgresql.yaml
+    # Paths are relative to the kubernetes/ directory (helmfile CWD).
+{{ readFile "../grafana/datasources/postgresql.yaml" | fromYaml | toYaml | indent 4 }}
+
+dashboards:
+  # Source: grafana/dashboards/ — all JSON files inlined at deploy time.
+  # Paths are relative to the kubernetes/ directory (helmfile CWD).
+  default:
+    lifeos-overview:
+      json: |
+{{ readFile "../grafana/dashboards/life-overview.json" | indent 8 }}
+    financial-analytics:
+      json: |
+{{ readFile "../grafana/dashboards/financial-analytics.json" | indent 8 }}
+    goal-progress:
+      json: |
+{{ readFile "../grafana/dashboards/goal-progress.json" | indent 8 }}
+    productivity-analytics:
+      json: |
+{{ readFile "../grafana/dashboards/productivity-analytics.json" | indent 8 }}
 
 persistence:
   enabled: true

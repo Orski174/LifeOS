@@ -66,6 +66,12 @@ releases:
             fi
 
             kubectl apply -f init/namespaces.yaml
+
+            # Sync Homepage config files into a ConfigMap.
+            kubectl -n lifeos-core create configmap homepage-config \
+              --from-file=../homepage/config \
+              --dry-run=client -o yaml | kubectl apply -f -
+
             kubectl apply -f init/trilium-pvc.yaml
             kubectl apply -f ingress/ingressroutes.yaml
             kubectl apply -f secrets/secrets.yaml

@@ -15,7 +15,7 @@ datasources:
     database: lifeos_metrics
     user: lifeos_analytics
     secureJsonData:
-      password: "${ANALYTICS_DB_PASSWORD}"  # Set via Grafana secret env var
+      password: $__env{LIFEOS_ANALYTICS_DB_PASSWORD}
     jsonData:
       sslmode: disable
       postgresVersion: 1500

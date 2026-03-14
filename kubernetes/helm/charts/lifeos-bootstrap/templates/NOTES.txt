@@ -1,0 +1,4 @@
+LifeOS bootstrap chart
+
+This chart intentionally has no managed resources.
+Cluster prerequisites are applied via Helmfile release hooks.

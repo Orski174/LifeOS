@@ -1,0 +1,6 @@
+apiVersion: v2
+name: lifeos-bootstrap
+description: Bootstrap release to run LifeOS cluster prerequisite hooks
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

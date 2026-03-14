@@ -20,6 +20,8 @@ controllers:
         env:
           - name: TZ
             value: "America/New_York"  # Change to your timezone
+          - name: HOMEPAGE_ALLOWED_HOSTS
+            value: "lifeos.home"  # Change to your domain
         resources:
           requests:
             memory: 128Mi
@@ -37,9 +39,8 @@ service:
 
 persistence:
   config:
-    type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    size: 1Gi
+    type: configMap
+    name: homepage-config
     globalMounts:
       - path: /app/config
 

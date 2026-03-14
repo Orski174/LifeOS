@@ -82,3 +82,43 @@ ingress:
       paths:
         - path: /
           pathType: Prefix
+
+# ─────────────────────────────────────────────────────────────────
+# Workflow ConfigMap — inlined from n8n/workflows/ at deploy time.
+# Mount is at /workflows inside the container.
+# To import on demand: kubectl exec ... -- n8n import:workflow --separate --input=/workflows
+# ─────────────────────────────────────────────────────────────────
+
+extraManifests:
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: n8n-workflows
+      namespace: lifeos-automation
+    data:
+      analytics-data-collection.json: |
+{{ readFile "../n8n/workflows/analytics-data-collection.json" | indent 8 }}
+      budget-exceeded-alert.json: |
+{{ readFile "../n8n/workflows/budget-exceeded-alert.json" | indent 8 }}
+      daily-digest-notification.json: |
+{{ readFile "../n8n/workflows/daily-digest-notification.json" | indent 8 }}
+      monthly-finance-review.json: |
+{{ readFile "../n8n/workflows/monthly-finance-review.json" | indent 8 }}
+      new-epic-journal-template.json: |
+{{ readFile "../n8n/workflows/new-epic-journal-template.json" | indent 8 }}
+      overdue-task-notifications.json: |
+{{ readFile "../n8n/workflows/overdue-task-notifications.json" | indent 8 }}
+      weekly-planning-reminder.json: |
+{{ readFile "../n8n/workflows/weekly-planning-reminder.json" | indent 8 }}
+
+main:
+  extraVolumes:
+    - name: n8n-workflows
+      configMap:
+        name: n8n-workflows
+
+  extraVolumeMounts:
+    - name: n8n-workflows
+      mountPath: /workflows
+      readOnly: true
