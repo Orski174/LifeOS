@@ -34,7 +34,7 @@ persistence:
   config:
     enabled: true
     type: configMap
-    name: ntfy-config
+    identifier: config
     globalMounts:
       - path: /etc/ntfy/server.yml
         subPath: server.yml

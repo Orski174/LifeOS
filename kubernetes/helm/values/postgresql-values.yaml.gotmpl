@@ -33,6 +33,8 @@ primary:
         #!/bin/bash
         set -euo pipefail
 
+        export PGPASSWORD="${POSTGRES_PASSWORD:-${POSTGRESQL_PASSWORD:-${POSTGRES_POSTGRES_PASSWORD:-}}}"
+
         psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname "postgres" <<EOSQL
         -- Vikunja
         CREATE USER vikunja WITH PASSWORD '${vikunja_db_password}';

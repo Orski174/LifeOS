@@ -72,6 +72,9 @@ LifeOS/
 
 # Apply namespace-local Kubernetes Secrets
 kubectl apply -f kubernetes/secrets.yaml
+
+# Create required pre-existing PVCs (Trilium)
+kubectl apply -f kubernetes/trilium-pvc.yaml
 ```
 
 > **Note:** `secrets.yaml` is gitignored — it will never be committed to the repository.

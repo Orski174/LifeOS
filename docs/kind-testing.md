@@ -647,6 +647,31 @@ kubectl get secret lifeos-analytics-secrets -n lifeos-analytics -o yaml | grep -
 Compare these values with the Authentik provider configuration under
 **Applications → Providers → (provider name)**.
 
+### Pods resolve auth.lifeos.home to 127.0.0.1
+
+If OIDC logins fail from in-cluster apps (for example Grafana or Vikunja) and
+logs show connection errors to `auth.lifeos.home`, check pod DNS:
+
+```bash
+kubectl exec -n lifeos-analytics deploy/grafana -- getent hosts auth.lifeos.home
+```
+
+If this returns `127.0.0.1`, your host `/etc/hosts` mapping leaked into cluster
+DNS upstream resolution. Configure split-DNS in CoreDNS so pods resolve
+`auth.lifeos.home` to Traefik's ClusterIP:
+
+```bash
+./scripts/configure-internal-dns.sh
+```
+
+Re-test resolution from a pod:
+
+```bash
+kubectl exec -n lifeos-analytics deploy/grafana -- getent hosts auth.lifeos.home
+```
+
+Expected result: an in-cluster IP (not `127.0.0.1`).
+
 ### TLS certificate errors in the browser
 
 The self-signed certificate generated in [step 6](#6-generate-self-signed-tls-certificates)

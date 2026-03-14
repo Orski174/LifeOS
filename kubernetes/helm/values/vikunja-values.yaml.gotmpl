@@ -27,6 +27,8 @@ vikunja:
     VIKUNJA_MAILER_ENABLED: "false"
     VIKUNJA_AUTH_OPENID_ENABLED: "true"
     VIKUNJA_AUTH_OPENID_PROVIDERS_0_NAME: "Authentik"
+    # Vikunja uses one provider auth URL for both backend discovery/token flow
+    # and frontend user redirect. Keep this public and make it reachable from pods.
     VIKUNJA_AUTH_OPENID_PROVIDERS_0_AUTHURL: "https://auth.lifeos.home/application/o/vikunja/"
     VIKUNJA_AUTH_OPENID_PROVIDERS_0_LOGOUTURL: "https://auth.lifeos.home/application/o/vikunja/end-session/"
 

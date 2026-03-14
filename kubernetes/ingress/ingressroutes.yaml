@@ -285,6 +285,147 @@ spec:
   tls:
     secretName: plane-lifeos-home-tls
 
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane-space
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane.lifeos.home`) && PathPrefix(`/spaces`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+      services:
+        - name: plane-space
+          port: 3000
+  tls:
+    secretName: plane-lifeos-home-tls
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane-admin
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane.lifeos.home`) && PathPrefix(`/god-mode`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+      services:
+        - name: plane-admin
+          port: 3000
+  tls:
+    secretName: plane-lifeos-home-tls
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane-live
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane.lifeos.home`) && PathPrefix(`/live`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+      services:
+        - name: plane-live
+          port: 3000
+  tls:
+    secretName: plane-lifeos-home-tls
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane-auth
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane.lifeos.home`) && PathPrefix(`/auth`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+      services:
+        - name: plane-api
+          port: 8000
+  tls:
+    secretName: plane-lifeos-home-tls
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane-uploads
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane.lifeos.home`) && PathPrefix(`/uploads`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+      services:
+        - name: plane-minio
+          port: 9000
+  tls:
+    secretName: plane-lifeos-home-tls
+
+# Optional local-setup management consoles
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane-minio-console
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane-minio.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+      services:
+        - name: plane-minio
+          port: 9090
+  tls:
+    secretName: plane-lifeos-home-tls
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plane-rabbitmq-console
+  namespace: lifeos-productivity
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`plane-mq.lifeos.home`)
+      kind: Rule
+      middlewares:
+        - name: authentik-forwardauth
+      services:
+        - name: plane-rabbitmq
+          port: 15672
+  tls:
+    secretName: plane-lifeos-home-tls
+
 # ─────────────────────────────────────────────────────────────────
 # TriliumNext Notes — Journal & Knowledge
 # https://notes.lifeos.home
