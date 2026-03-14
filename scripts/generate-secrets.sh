@@ -18,7 +18,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUTPUT="${REPO_ROOT}/kubernetes/secrets.yaml"
+OUTPUT="${REPO_ROOT}/kubernetes/secrets/secrets.yaml"
 
 if [[ -f "${OUTPUT}" ]]; then
   echo "WARNING: ${OUTPUT} already exists."

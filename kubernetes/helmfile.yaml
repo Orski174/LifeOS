@@ -44,6 +44,36 @@ repositories:
 releases:
 
   # ─────────────────────────────────────────────────────────────────
+  # BOOTSTRAP — cluster prerequisites (run first)
+  # Applies namespaces, shared PVCs, ingress CRs, secrets, and local DNS.
+  # ─────────────────────────────────────────────────────────────────
+
+  - name: bootstrap
+    namespace: lifeos-core
+    chart: ./helm/charts/lifeos-bootstrap
+    hooks:
+      - events: ["presync"]
+        showlogs: true
+        command: bash
+        args:
+          - -ec
+          - |
+            set -euo pipefail
+
+            # Generate secrets once if missing.
+            if [[ ! -f secrets/secrets.yaml ]]; then
+              ../scripts/generate-secrets.sh
+            fi
+
+            kubectl apply -f init/namespaces.yaml
+            kubectl apply -f init/trilium-pvc.yaml
+            kubectl apply -f ingress/ingressroutes.yaml
+            kubectl apply -f secrets/secrets.yaml
+
+            # Ensure in-cluster resolution for selected LifeOS domains.
+            ../scripts/configure-internal-dns.sh
+
+  # ─────────────────────────────────────────────────────────────────
   # STORAGE — shared PostgreSQL and Redis (lifeos-storage namespace)
   # ─────────────────────────────────────────────────────────────────
 
@@ -53,6 +83,8 @@ releases:
     version: "18.5.6"
     values:
       - helm/values/postgresql-values.yaml.gotmpl
+    needs:
+      - lifeos-core/bootstrap
 
   - name: redis
     namespace: lifeos-storage
@@ -60,6 +92,8 @@ releases:
     version: "25.3.2"
     values:
       - helm/values/redis-values.yaml.gotmpl
+    needs:
+      - lifeos-core/bootstrap
 
   # ─────────────────────────────────────────────────────────────────
   # SSO — Authentik (lifeos-core namespace)
@@ -74,6 +108,7 @@ releases:
     values:
       - helm/values/authentik-values.yaml.gotmpl
     needs:
+      - lifeos-core/bootstrap
       - lifeos-storage/postgresql
       - lifeos-storage/redis
 
@@ -87,6 +122,7 @@ releases:
     values:
       - helm/values/vikunja-values.yaml.gotmpl
     needs:
+      - lifeos-core/bootstrap
       - lifeos-storage/postgresql
       - lifeos-core/authentik
 
@@ -97,6 +133,7 @@ releases:
     values:
       - helm/values/plane-values.yaml.gotmpl
     needs:
+      - lifeos-core/bootstrap
       - lifeos-storage/postgresql
       - lifeos-storage/redis
       - lifeos-core/authentik
@@ -107,6 +144,8 @@ releases:
     version: "1.3.0"
     values:
       - helm/values/trilium-values.yaml
+    needs:
+      - lifeos-core/bootstrap
 
   # ─────────────────────────────────────────────────────────────────
   # CALENDAR — Nextcloud (lifeos-calendar)
@@ -119,6 +158,7 @@ releases:
     values:
       - helm/values/nextcloud-values.yaml.gotmpl
     needs:
+      - lifeos-core/bootstrap
       - lifeos-storage/postgresql
       - lifeos-storage/redis
 
@@ -133,6 +173,7 @@ releases:
     values:
       - helm/values/firefly-iii-values.yaml.gotmpl
     needs:
+      - lifeos-core/bootstrap
       - lifeos-storage/postgresql
 
   - name: firefly-iii-importer
@@ -142,6 +183,7 @@ releases:
     values:
       - helm/values/firefly-iii-importer-values.yaml.gotmpl
     needs:
+      - lifeos-core/bootstrap
       - lifeos-finance/firefly-iii
 
   # ─────────────────────────────────────────────────────────────────
@@ -155,6 +197,7 @@ releases:
     values:
       - helm/values/n8n-values.yaml.gotmpl
     needs:
+      - lifeos-core/bootstrap
       - lifeos-storage/postgresql
       - lifeos-storage/redis
 
@@ -169,6 +212,7 @@ releases:
     values:
       - helm/values/grafana-values.yaml.gotmpl
     needs:
+      - lifeos-core/bootstrap
       - lifeos-storage/postgresql
 
   # ─────────────────────────────────────────────────────────────────
@@ -181,6 +225,8 @@ releases:
     version: "4.6.2"
     values:
       - helm/values/ntfy-values.yaml
+    needs:
+      - lifeos-core/bootstrap
 
   # ─────────────────────────────────────────────────────────────────
   # CORE — Homepage dashboard (lifeos-core)
@@ -192,3 +238,5 @@ releases:
     version: "4.6.2"
     values:
       - helm/values/homepage-values.yaml
+    needs:
+      - lifeos-core/bootstrap
