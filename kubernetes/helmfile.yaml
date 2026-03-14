@@ -52,31 +52,40 @@ releases:
     namespace: lifeos-core
     chart: ./helm/charts/lifeos-bootstrap
     hooks:
-      - events: ["presync"]
+      - events: ["preapply"]
         showlogs: true
         command: bash
         args:
           - -ec
           - |
             set -euo pipefail
+            export PS4='+ [bootstrap] ${BASH_SOURCE:-hook}:${LINENO}: '
+            set -x
 
             # Generate secrets once if missing.
             if [[ ! -f secrets/secrets.yaml ]]; then
+              echo "[bootstrap] generating secrets/secrets.yaml"
               ../scripts/generate-secrets.sh
             fi
 
+            echo "[bootstrap] applying namespaces"
             kubectl apply -f init/namespaces.yaml
 
             # Sync Homepage config files into a ConfigMap.
+            echo "[bootstrap] syncing homepage-config ConfigMap from ../homepage/config"
             kubectl -n lifeos-core create configmap homepage-config \
               --from-file=../homepage/config \
               --dry-run=client -o yaml | kubectl apply -f -
 
+            echo "[bootstrap] applying trilium PVC"
             kubectl apply -f init/trilium-pvc.yaml
+            echo "[bootstrap] applying ingress routes/middlewares"
             kubectl apply -f ingress/ingressroutes.yaml
+            echo "[bootstrap] applying secrets/secrets.yaml"
             kubectl apply -f secrets/secrets.yaml
 
             # Ensure in-cluster resolution for selected LifeOS domains.
+            echo "[bootstrap] configuring internal DNS"
             ../scripts/configure-internal-dns.sh
 
   # ─────────────────────────────────────────────────────────────────

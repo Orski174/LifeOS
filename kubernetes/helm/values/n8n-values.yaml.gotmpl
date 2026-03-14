@@ -74,6 +74,15 @@ main:
     limits:
       memory: 1Gi
       cpu: 500m
+  extraVolumes:
+    - name: n8n-workflows
+      configMap:
+        name: n8n-workflows
+
+  extraVolumeMounts:
+    - name: n8n-workflows
+      mountPath: /workflows
+      readOnly: true
 
 ingress:
   enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
@@ -86,6 +95,7 @@ ingress:
 # ─────────────────────────────────────────────────────────────────
 # Workflow ConfigMap — inlined from n8n/workflows/ at deploy time.
 # Mount is at /workflows inside the container.
+# Automatic import is handled by a CronJob below (imports only missing names).
 # To import on demand: kubectl exec ... -- n8n import:workflow --separate --input=/workflows
 # ─────────────────────────────────────────────────────────────────
 
@@ -98,27 +108,111 @@ extraManifests:
       namespace: lifeos-automation
     data:
       analytics-data-collection.json: |
-{{ readFile "../n8n/workflows/analytics-data-collection.json" | indent 8 }}
+{{ readFile "../../../n8n/workflows/analytics-data-collection.json" | indent 8 }}
       budget-exceeded-alert.json: |
-{{ readFile "../n8n/workflows/budget-exceeded-alert.json" | indent 8 }}
+{{ readFile "../../../n8n/workflows/budget-exceeded-alert.json" | indent 8 }}
       daily-digest-notification.json: |
-{{ readFile "../n8n/workflows/daily-digest-notification.json" | indent 8 }}
+{{ readFile "../../../n8n/workflows/daily-digest-notification.json" | indent 8 }}
       monthly-finance-review.json: |
-{{ readFile "../n8n/workflows/monthly-finance-review.json" | indent 8 }}
+{{ readFile "../../../n8n/workflows/monthly-finance-review.json" | indent 8 }}
       new-epic-journal-template.json: |
-{{ readFile "../n8n/workflows/new-epic-journal-template.json" | indent 8 }}
+{{ readFile "../../../n8n/workflows/new-epic-journal-template.json" | indent 8 }}
       overdue-task-notifications.json: |
-{{ readFile "../n8n/workflows/overdue-task-notifications.json" | indent 8 }}
+{{ readFile "../../../n8n/workflows/overdue-task-notifications.json" | indent 8 }}
       weekly-planning-reminder.json: |
-{{ readFile "../n8n/workflows/weekly-planning-reminder.json" | indent 8 }}
+{{ readFile "../../../n8n/workflows/weekly-planning-reminder.json" | indent 8 }}
 
-main:
-  extraVolumes:
-    - name: n8n-workflows
-      configMap:
-        name: n8n-workflows
+  - |
+    apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: n8n-workflow-auto-import
+      namespace: lifeos-automation
+    spec:
+      # Import newly added JSON workflows from /workflows every 5 minutes.
+      schedule: "*/5 * * * *"
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 2
+      jobTemplate:
+        spec:
+          template:
+            spec:
+              restartPolicy: OnFailure
+              containers:
+                - name: importer
+                  image: n8nio/n8n:latest
+                  imagePullPolicy: IfNotPresent
+                  command:
+                    - /bin/sh
+                    - -lc
+                    - |
+                      set -eu
+                      export DB_TYPE=postgresdb
+                      export DB_POSTGRESDB_HOST=postgresql.lifeos-storage.svc.cluster.local
+                      export DB_POSTGRESDB_PORT=5432
+                      export DB_POSTGRESDB_DATABASE=n8n
+                      export DB_POSTGRESDB_USER=n8n
 
-  extraVolumeMounts:
-    - name: n8n-workflows
-      mountPath: /workflows
-      readOnly: true
+                      # Get existing workflow names from DB.
+                      n8n export:workflow --all --output=/tmp/existing.json >/dev/null 2>&1 || echo '[]' > /tmp/existing.json
+
+                      node <<'EOF'
+                      const fs = require('fs');
+                      const path = require('path');
+                      const { execSync } = require('child_process');
+
+                      let existing = [];
+                      try {
+                        const parsed = JSON.parse(fs.readFileSync('/tmp/existing.json', 'utf8'));
+                        existing = Array.isArray(parsed) ? parsed : [];
+                      } catch (_) {}
+
+                      const existingNames = new Set(existing.map((w) => w && w.name).filter(Boolean));
+                      const dir = '/workflows';
+                      const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
+
+                      for (const file of files) {
+                        const fullPath = path.join(dir, file);
+                        let workflow;
+                        try {
+                          workflow = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+                        } catch (err) {
+                          console.error(`[skip] invalid JSON: ${file}`);
+                          continue;
+                        }
+
+                        if (!workflow?.name) {
+                          console.error(`[skip] missing workflow name: ${file}`);
+                          continue;
+                        }
+
+                        if (existingNames.has(workflow.name)) {
+                          console.log(`[exists] ${workflow.name}`);
+                          continue;
+                        }
+
+                        console.log(`[import] ${workflow.name} (${file})`);
+                        execSync(`n8n import:workflow --input='${fullPath}'`, { stdio: 'inherit' });
+                        existingNames.add(workflow.name);
+                      }
+                      EOF
+                  env:
+                    - name: DB_POSTGRESDB_PASSWORD
+                      valueFrom:
+                        secretKeyRef:
+                          name: lifeos-automation-secrets
+                          key: n8n-db-password
+                    - name: N8N_ENCRYPTION_KEY
+                      valueFrom:
+                        secretKeyRef:
+                          name: lifeos-automation-secrets
+                          key: n8n-encryption-key
+                  volumeMounts:
+                    - name: n8n-workflows
+                      mountPath: /workflows
+                      readOnly: true
+              volumes:
+                - name: n8n-workflows
+                  configMap:
+                    name: n8n-workflows

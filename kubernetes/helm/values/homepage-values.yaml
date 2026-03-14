@@ -43,15 +43,11 @@ persistence:
     name: homepage-config
     globalMounts:
       - path: /app/config
+  logs:
+    type: emptyDir
+    globalMounts:
+      - path: /app/config/logs
 
 ingress:
   main:
     enabled: false  # Using Traefik IngressRoute; see kubernetes/ingress/
-    hosts:
-      - host: homepage.lifeos.home
-        paths:
-          - path: /
-            pathType: Prefix
-            service:
-              identifier: main
-              port: http

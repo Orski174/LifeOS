@@ -542,7 +542,7 @@ spec:
         - name: authentik-forwardauth
       services:
         - name: n8n
-          port: 5678
+          port: 80
   tls:
     secretName: automation-lifeos-home-tls
 
