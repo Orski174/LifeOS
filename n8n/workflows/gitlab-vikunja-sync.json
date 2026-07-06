@@ -1,0 +1,380 @@
+{
+  "id": "1479d733-9e61-44f4-89cc-1b18d346b1fc",
+  "name": "LifeOS — GitLab → Vikunja Task Sync",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "cron-gitlab-sync",
+      "name": "Daily 6:30 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gl-issues",
+      "name": "Get Assigned GitLab Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "url": "https://gitlab.com/api/v4/issues",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "scope",
+              "value": "assigned_to_me"
+            },
+            {
+              "name": "state",
+              "value": "opened"
+            },
+            {
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gitlab-api",
+          "name": "GitLab API"
+        }
+      }
+    },
+    {
+      "id": "vik-tasks",
+      "name": "Get Work Tasks (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/projects/2/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filter",
+              "value": "done = true || done = false"
+            },
+            {
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
+    },
+    {
+      "id": "compute-actions",
+      "name": "Compute Sync Actions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\n// One-way GitLab -> Vikunja sync (Work project, id 2).\n// - create: assigned open issue with no matching task (marker in title or web_url in description)\n// - update: matched OPEN task whose due date differs\n// - close:  OPEN task with a GitLab marker whose issue is no longer assigned+open\n// - tasks done in Vikunja are never touched (one-way rule)\nconst issues = $('Get Assigned GitLab Issues').all().map(i => i.json).filter(x => x && x.iid);\nconst tasks  = $('Get Work Tasks (Vikunja)').all().map(i => i.json).filter(t => t && t.id);\n\nconst PREFIX_MAP = { 'mherkazandjian/scds-infra': 'scds' };\nconst projPath = (iss) => (iss.references?.full ?? '').replace(/#\\d+$/, '');\nconst markerOf = (iss) => `${PREFIX_MAP[projPath(iss)] ?? projPath(iss)}#${iss.iid}`;\n\nconst MARKER_RE = /^([\\w./-]+#\\d+)\\b/;\nconst taskMarker = (t) => (t.title.match(MARKER_RE) || [])[1] ?? null;\n\nconst noDue = (d) => !d || new Date(d).getFullYear() < 1970;\nconst glDue = (iss) => iss.due_date ? `${iss.due_date}T15:00:00Z` : null;\nconst sameDue = (a, b) => (noDue(a) && !b) || (!noDue(a) && b && Date.parse(a) === Date.parse(b));\n\nconst byMarker = new Map();\nfor (const t of tasks) {\n  const m = taskMarker(t);\n  if (m) byMarker.set(m, t);\n}\nconst findTask = (iss) => byMarker.get(markerOf(iss))\n  ?? tasks.find(t => iss.web_url && (t.description || '').includes(iss.web_url));\n\nconst actions = [];\nconst seenMarkers = new Set();\n\nfor (const iss of issues) {\n  const m = markerOf(iss);\n  seenMarkers.add(m);\n  const t = findTask(iss);\n  if (!t) {\n    const payload = {\n      title: `${m} ${iss.title}`,\n      description: `${iss.web_url} — labels: ${(iss.labels || []).join(', ') || 'none'}. Synced from GitLab.`,\n      priority: 2,\n    };\n    const due = glDue(iss);\n    if (due) payload.due_date = due;\n    actions.push({ action: 'create', payload });\n  } else if (!t.done) {\n    const due = glDue(iss);\n    if (!sameDue(t.due_date, due)) {\n      actions.push({ action: 'update', task_id: t.id,\n        payload: { ...t, due_date: due ?? '0001-01-01T00:00:00Z' } });\n    }\n  }\n}\n\nfor (const t of tasks) {\n  const m = taskMarker(t);\n  const linked = m || /gitlab\\.com\\//.test(t.description || '');\n  if (linked && !t.done && m && !seenMarkers.has(m)) {\n    actions.push({ action: 'close', task_id: t.id, payload: { ...t, done: true } });\n  }\n}\n\nconst n = (a) => actions.filter(x => x.action === a).length;\nconst total = actions.length;\nconst message = `🔄 GitLab → Vikunja sync: +${n('create')} new, ${n('close')} closed, ${n('update')} rescheduled`;\nactions.push({ action: 'summary', total, message });\n\nreturn actions.map(a => ({ json: a }));\n"
+      }
+    },
+    {
+      "id": "route-action",
+      "name": "Route Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.action }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "create"
+            },
+            {
+              "value2": "update"
+            },
+            {
+              "value2": "close"
+            },
+            {
+              "value2": "summary"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "vik-create",
+      "name": "Create Task (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        -150
+      ],
+      "parameters": {
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/projects/2/tasks",
+        "method": "PUT",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
+    },
+    {
+      "id": "vik-update",
+      "name": "Update Task Due Date (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        -50
+      ],
+      "parameters": {
+        "url": "=http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks/{{ $json.task_id }}",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
+    },
+    {
+      "id": "vik-close",
+      "name": "Close Task (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        50
+      ],
+      "parameters": {
+        "url": "=http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks/{{ $json.task_id }}",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
+    },
+    {
+      "id": "any-changes",
+      "name": "Any Changes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        150
+      ],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.total }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ntfy-summary",
+      "name": "Send Sync Summary (ntfy)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        150
+      ],
+      "parameters": {
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos-tasks",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ $json.message }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Title",
+              "value": "GitLab Sync"
+            },
+            {
+              "name": "Priority",
+              "value": "low"
+            },
+            {
+              "name": "Tags",
+              "value": "arrows_counterclockwise"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ntfy-publisher",
+          "name": "ntfy Publisher"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 6:30 AM": {
+      "main": [
+        [
+          {
+            "node": "Get Assigned GitLab Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Assigned GitLab Issues": {
+      "main": [
+        [
+          {
+            "node": "Get Work Tasks (Vikunja)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Work Tasks (Vikunja)": {
+      "main": [
+        [
+          {
+            "node": "Compute Sync Actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Sync Actions": {
+      "main": [
+        [
+          {
+            "node": "Route Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Action": {
+      "main": [
+        [
+          {
+            "node": "Create Task (Vikunja)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Task Due Date (Vikunja)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Close Task (Vikunja)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Any Changes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Changes?": {
+      "main": [
+        [
+          {
+            "node": "Send Sync Summary (ntfy)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
