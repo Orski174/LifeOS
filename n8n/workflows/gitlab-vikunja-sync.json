@@ -102,16 +102,48 @@
       }
     },
     {
-      "id": "compute-actions",
-      "name": "Compute Sync Actions",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "vik-buckets",
+      "name": "Get Kanban Buckets (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         600,
         0
       ],
       "parameters": {
-        "jsCode": "\n// One-way GitLab -> Vikunja sync (Work project, id 2).\n// - create: assigned open issue with no matching task (marker in title or web_url in description)\n// - update: matched OPEN task whose due date differs\n// - close:  OPEN task with a GitLab marker whose issue is no longer assigned+open\n// - tasks done in Vikunja are never touched (one-way rule)\nconst issues = $('Get Assigned GitLab Issues').all().map(i => i.json).filter(x => x && x.iid);\nconst tasks  = $('Get Work Tasks (Vikunja)').all().map(i => i.json).filter(t => t && t.id);\n\nconst PREFIX_MAP = { 'mherkazandjian/scds-infra': 'scds' };\nconst projPath = (iss) => (iss.references?.full ?? '').replace(/#\\d+$/, '');\nconst markerOf = (iss) => `${PREFIX_MAP[projPath(iss)] ?? projPath(iss)}#${iss.iid}`;\n\nconst MARKER_RE = /^([\\w./-]+#\\d+)\\b/;\nconst taskMarker = (t) => (t.title.match(MARKER_RE) || [])[1] ?? null;\n\nconst noDue = (d) => !d || new Date(d).getFullYear() < 1970;\nconst glDue = (iss) => iss.due_date ? `${iss.due_date}T15:00:00Z` : null;\nconst sameDue = (a, b) => (noDue(a) && !b) || (!noDue(a) && b && Date.parse(a) === Date.parse(b));\n\nconst byMarker = new Map();\nfor (const t of tasks) {\n  const m = taskMarker(t);\n  if (m) byMarker.set(m, t);\n}\nconst findTask = (iss) => byMarker.get(markerOf(iss))\n  ?? tasks.find(t => iss.web_url && (t.description || '').includes(iss.web_url));\n\nconst actions = [];\nconst seenMarkers = new Set();\n\nfor (const iss of issues) {\n  const m = markerOf(iss);\n  seenMarkers.add(m);\n  const t = findTask(iss);\n  if (!t) {\n    const payload = {\n      title: `${m} ${iss.title}`,\n      description: `${iss.web_url} — labels: ${(iss.labels || []).join(', ') || 'none'}. Synced from GitLab.`,\n      priority: 2,\n    };\n    const due = glDue(iss);\n    if (due) payload.due_date = due;\n    actions.push({ action: 'create', payload });\n  } else if (!t.done) {\n    const due = glDue(iss);\n    if (!sameDue(t.due_date, due)) {\n      actions.push({ action: 'update', task_id: t.id,\n        payload: { ...t, due_date: due ?? '0001-01-01T00:00:00Z' } });\n    }\n  }\n}\n\nfor (const t of tasks) {\n  const m = taskMarker(t);\n  const linked = m || /gitlab\\.com\\//.test(t.description || '');\n  if (linked && !t.done && m && !seenMarkers.has(m)) {\n    actions.push({ action: 'close', task_id: t.id, payload: { ...t, done: true } });\n  }\n}\n\nconst n = (a) => actions.filter(x => x.action === a).length;\nconst total = actions.length;\nconst message = `🔄 GitLab → Vikunja sync: +${n('create')} new, ${n('close')} closed, ${n('update')} rescheduled`;\nactions.push({ action: 'summary', total, message });\n\nreturn actions.map(a => ({ json: a }));\n"
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/projects/2/views/8/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
+    },
+    {
+      "id": "compute-actions",
+      "name": "Compute Sync Actions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\n// One-way GitLab -> Vikunja sync (Work project id 2, kanban view id 8).\n//\n// Authority model: GitLab owns existence + close; the task carries a\n// [sync due=.. bucket=..] stamp recording what GitLab said last time.\n// A field is only pushed to Vikunja when GitLab's value CHANGED since\n// the stamp — so local rescheduling / manual kanban drags survive\n// unless GitLab itself moves.\nconst issues  = $('Get Assigned GitLab Issues').all().map(i => i.json).filter(x => x && x.iid);\nconst tasks   = $('Get Work Tasks (Vikunja)').all().map(i => i.json).filter(t => t && t.id);\nconst buckets = $('Get Kanban Buckets (Vikunja)').all().map(i => i.json).filter(b => b && b.id);\n\nconst norm = (s) => (s || '').toLowerCase().replace(/[^a-z]/g, '');\nconst bucketByKey = {};           // 'review' -> id, 'onhold' -> id, ...\nfor (const b of buckets) bucketByKey[norm(b.title)] = b.id;\nconst DEFAULT_BUCKET = bucketByKey['todo'] ?? buckets[0]?.id;\n\n// GitLab label -> bucket key, first match wins\nconst LABEL_ORDER = [['doing','doing'], ['review','review'], ['onhold','onhold'], ['backlog','backlog']];\nconst desiredBucketKey = (iss) => {\n  const labels = (iss.labels || []).map(norm);\n  for (const [lab, key] of LABEL_ORDER) if (labels.includes(lab)) return key;\n  return 'todo';\n};\nconst bucketIdFor = (key) => bucketByKey[key] ?? DEFAULT_BUCKET;\n\nconst currentBucket = {};         // task_id -> bucket key\nfor (const b of buckets) for (const t of (b.tasks || [])) currentBucket[t.id] = norm(b.title);\n\nconst PREFIX_MAP = { 'mherkazandjian/scds-infra': 'scds' };\nconst projPath = (iss) => (iss.references?.full ?? '').replace(/#\\d+$/, '');\nconst markerOf = (iss) => `${PREFIX_MAP[projPath(iss)] ?? projPath(iss)}#${iss.iid}`;\nconst MARKER_RE = /^([\\w./-]+#\\d+)\\b/;\nconst taskMarker = (t) => (t.title.match(MARKER_RE) || [])[1] ?? null;\n\nconst STAMP_RE = /\\[sync due=([^ \\]]+) bucket=([^ \\]]+)\\]/;\nconst readStamp = (t) => {\n  const m = (t.description || '').match(STAMP_RE);\n  return m ? { due: m[1], bucket: m[2] } : null;\n};\nconst stampText = (due, bucket) => `[sync due=${due ?? 'none'} bucket=${bucket}]`;\nconst restamp = (desc, due, bucket) =>\n  ((desc || '').replace(STAMP_RE, '').trimEnd() + '\\n' + stampText(due, bucket)).trim();\n\nconst glDueDate = (iss) => iss.due_date || null;               // 'YYYY-MM-DD' | null\nconst glDueIso  = (iss) => iss.due_date ? `${iss.due_date}T15:00:00Z` : null;\n\nconst byMarker = new Map();\nfor (const t of tasks) { const m = taskMarker(t); if (m) byMarker.set(m, t); }\nconst findTask = (iss) => byMarker.get(markerOf(iss))\n  ?? tasks.find(t => iss.web_url && (t.description || '').includes(iss.web_url));\n\nconst actions = [];\nconst seen = new Set();\n\nfor (const iss of issues) {\n  const m = markerOf(iss); seen.add(m);\n  const t = findTask(iss);\n  const bKey = desiredBucketKey(iss);\n  if (!t) {\n    const payload = {\n      title: `${m} ${iss.title}`,\n      description: `${iss.web_url} — labels: ${(iss.labels || []).join(', ') || 'none'}\\n${stampText(glDueDate(iss), bKey)}`,\n      priority: 2,\n    };\n    if (glDueIso(iss)) payload.due_date = glDueIso(iss);\n    actions.push({ action: 'create', payload, bucket_id: bucketIdFor(bKey) });\n    continue;\n  }\n  if (t.done) continue;                                        // one-way rule\n  const stamp = readStamp(t);\n  if (!stamp) {\n    // adoption pass for pre-stamp tasks: record GitLab's state without\n    // touching the local due date; sort into bucket per label (initial sort)\n    actions.push({ action: 'update', task_id: t.id,\n      payload: { ...t, description: restamp(t.description, glDueDate(iss), bKey) } });\n    if (currentBucket[t.id] !== bKey)\n      actions.push({ action: 'move', task_id: t.id, bucket_id: bucketIdFor(bKey) });\n    continue;\n  }\n  const dueChanged = String(glDueDate(iss) ?? 'none') !== stamp.due;\n  const bucketChanged = bKey !== stamp.bucket;\n  if (dueChanged || bucketChanged) {\n    const payload = { ...t, description: restamp(t.description, glDueDate(iss), bKey) };\n    if (dueChanged) payload.due_date = glDueIso(iss) ?? '0001-01-01T00:00:00Z';\n    actions.push({ action: 'update', task_id: t.id, payload, rescheduled: dueChanged });\n    if (bucketChanged && currentBucket[t.id] !== bKey)\n      actions.push({ action: 'move', task_id: t.id, bucket_id: bucketIdFor(bKey) });\n  }\n}\n\nfor (const t of tasks) {\n  const m = taskMarker(t);\n  if (m && !t.done && !seen.has(m))\n    actions.push({ action: 'close', task_id: t.id, payload: { ...t, done: true } });\n}\n\nconst n = (a) => actions.filter(x => x.action === a).length;\nconst resched = actions.filter(x => x.action === 'update' && x.rescheduled).length;\nconst total = actions.length;\nconst message = `🔄 GitLab → Vikunja sync: +${n('create')} new, ${n('close')} closed, ${resched} rescheduled, ${n('move')} re-bucketed`;\nactions.push({ action: 'summary', total, message });\nreturn actions.map(a => ({ json: a }));\n"
       }
     },
     {
@@ -120,7 +152,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 1,
       "position": [
-        800,
+        1000,
         0
       ],
       "parameters": {
@@ -129,19 +161,20 @@
         "rules": {
           "rules": [
             {
-              "value2": "create"
+              "value2": "create",
+              "output": 0
             },
             {
-              "value2": "update"
+              "value2": "update",
+              "output": 1
             },
             {
-              "value2": "close"
-            },
-            {
-              "value2": "summary"
+              "value2": "close",
+              "output": 2
             }
           ]
-        }
+        },
+        "fallbackOutput": 3
       }
     },
     {
@@ -150,8 +183,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1000,
-        -150
+        1200,
+        -180
       ],
       "parameters": {
         "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/projects/2/tasks",
@@ -171,13 +204,39 @@
       }
     },
     {
-      "id": "vik-update",
-      "name": "Update Task Due Date (Vikunja)",
+      "id": "vik-place",
+      "name": "Place New Task in Bucket",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1000,
-        -50
+        1400,
+        -180
+      ],
+      "parameters": {
+        "url": "=http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/projects/2/views/8/buckets/{{ $('Route Action').item.json.bucket_id }}/tasks",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({task_id: $json.id}) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
+    },
+    {
+      "id": "vik-update",
+      "name": "Update Task (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        -60
       ],
       "parameters": {
         "url": "=http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks/{{ $json.task_id }}",
@@ -202,8 +261,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1000,
-        50
+        1200,
+        60
       ],
       "parameters": {
         "url": "=http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks/{{ $json.task_id }}",
@@ -223,13 +282,60 @@
       }
     },
     {
+      "id": "is-move",
+      "name": "Is Bucket Move?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.action }}",
+              "operation": "equal",
+              "value2": "move"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "vik-move",
+      "name": "Move Task to Bucket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1400,
+        120
+      ],
+      "parameters": {
+        "url": "=http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/projects/2/views/8/buckets/{{ $json.bucket_id }}/tasks",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({task_id: $json.task_id}) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
+    },
+    {
       "id": "any-changes",
       "name": "Any Changes?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        1000,
-        150
+        1400,
+        240
       ],
       "parameters": {
         "conditions": {
@@ -249,8 +355,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1200,
-        150
+        1600,
+        240
       ],
       "parameters": {
         "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos-tasks",
@@ -315,6 +421,17 @@
       "main": [
         [
           {
+            "node": "Get Kanban Buckets (Vikunja)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Kanban Buckets (Vikunja)": {
+      "main": [
+        [
+          {
             "node": "Compute Sync Actions",
             "type": "main",
             "index": 0
@@ -344,7 +461,7 @@
         ],
         [
           {
-            "node": "Update Task Due Date (Vikunja)",
+            "node": "Update Task (Vikunja)",
             "type": "main",
             "index": 0
           }
@@ -352,6 +469,35 @@
         [
           {
             "node": "Close Task (Vikunja)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Bucket Move?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Task (Vikunja)": {
+      "main": [
+        [
+          {
+            "node": "Place New Task in Bucket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Bucket Move?": {
+      "main": [
+        [
+          {
+            "node": "Move Task to Bucket",
             "type": "main",
             "index": 0
           }
