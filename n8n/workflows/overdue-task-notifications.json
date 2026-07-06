@@ -1,5 +1,7 @@
 {
-  "name": "LifeOS — Overdue Task Notifications",
+  "id": "b4505ef8-f6d7-421e-8cb4-98a1d8433db6",
+  "name": "LifeOS \u2014 Overdue Task Notifications",
+  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -16,25 +18,27 @@
       "name": "Daily 9:00 AM",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ]
     },
     {
       "parameters": {
-        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "filter_by", "value": "due_date" },
-            { "name": "filter_value", "value": "now" },
-            { "name": "filter_comparator", "value": "less" },
-            { "name": "filter_include_nulls", "value": "false" },
-            { "name": "filter_concat", "value": "and" },
-            { "name": "filter_by", "value": "done" },
-            { "name": "filter_value", "value": "false" },
-            { "name": "filter_comparator", "value": "equals" },
-            { "name": "page_size", "value": "50" }
+            {
+              "name": "filter",
+              "value": "due_date < now && done = false"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
           ]
         },
         "options": {}
@@ -43,14 +47,23 @@
       "name": "Get Overdue Tasks (Vikunja)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 300]
+      "position": [
+        500,
+        300
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
     },
     {
       "parameters": {
         "conditions": {
           "number": [
             {
-              "value1": "={{ $json.length }}",
+              "value1": "={{ $json.id ? 1 : 0 }}",
               "operation": "larger",
               "value2": 0
             }
@@ -61,21 +74,27 @@
       "name": "Any Overdue Tasks?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
-      "position": [750, 300]
+      "position": [
+        750,
+        300
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const tasks = $input.all();\nconst count = tasks[0]?.json?.length ?? 0;\n\nconst taskList = (tasks[0]?.json ?? [])\n  .slice(0, 5)\n  .map(t => `  • ${t.title} (due: ${new Date(t.due_date).toLocaleDateString()})`)\n  .join('\\n');\n\nconst moreText = count > 5 ? `\\n  ... and ${count - 5} more` : '';\n\nconst message = [\n  `⚠️ You have ${count} overdue task${count === 1 ? '' : 's'}!`,\n  ``,\n  taskList + moreText,\n  ``,\n  `Address them: https://tasks.lifeos.home`\n].join('\\n');\n\nreturn [{ json: { message, count } }];"
+        "jsCode": "const tasks = $input.all().map(i => i.json).filter(t => t && t.id);\nconst count = tasks.length;\n\nconst taskList = tasks\n  .slice(0, 5)\n  .map(t => `  \u2022 ${t.title} (due: ${new Date(t.due_date).toLocaleDateString()})`)\n  .join('\\n');\n\nconst moreText = count > 5 ? `\\n  \u2026 and ${count - 5} more` : '';\n\nconst message = [\n  `\u26a0\ufe0f You have ${count} overdue task${count === 1 ? '' : 's'}:`,\n  ``,\n  taskList + moreText,\n  ``,\n  `Review them: https://tasks.jellyor.net`,\n].join('\\n');\n\nreturn [{ json: { message, count } }];\n"
       },
       "id": "build-overdue-message",
       "name": "Build Overdue Message",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1000, 200]
+      "position": [
+        1000,
+        200
+      ]
     },
     {
       "parameters": {
-        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos/tasks",
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos-tasks",
         "method": "POST",
         "sendBody": true,
         "contentType": "raw",
@@ -84,36 +103,89 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Title", "value": "Overdue Tasks" },
-            { "name": "Priority", "value": "urgent" },
-            { "name": "Tags", "value": "warning,rotating_light" },
-            { "name": "Actions", "value": "view, Open Tasks, https://tasks.lifeos.home, clear=true" }
+            {
+              "name": "Title",
+              "value": "Overdue Tasks"
+            },
+            {
+              "name": "Priority",
+              "value": "urgent"
+            },
+            {
+              "name": "Tags",
+              "value": "warning,rotating_light"
+            },
+            {
+              "name": "Actions",
+              "value": "view, Open Tasks, https://tasks.jellyor.net, clear=true"
+            }
           ]
         },
-        "options": {}
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "send-overdue-ntfy",
       "name": "Send Overdue Alert (ntfy)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1250, 200]
+      "position": [
+        1250,
+        200
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ntfy-publisher",
+          "name": "ntfy Publisher"
+        }
+      }
     }
   ],
   "connections": {
     "Daily 9:00 AM": {
-      "main": [[{ "node": "Get Overdue Tasks (Vikunja)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Get Overdue Tasks (Vikunja)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Overdue Tasks (Vikunja)": {
-      "main": [[{ "node": "Any Overdue Tasks?", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Any Overdue Tasks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Any Overdue Tasks?": {
       "main": [
-        [{ "node": "Build Overdue Message", "type": "main", "index": 0 }],
+        [
+          {
+            "node": "Build Overdue Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
         []
       ]
     },
     "Build Overdue Message": {
-      "main": [[{ "node": "Send Overdue Alert (ntfy)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Send Overdue Alert (ntfy)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {

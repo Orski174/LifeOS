@@ -144,7 +144,7 @@ releases:
   - name: plane
     namespace: lifeos-productivity
     chart: makeplane/plane-ce
-    version: "1.4.1"
+    version: "1.6.0"
     values:
       - helm/values/plane-values.yaml.gotmpl
     needs:
@@ -169,7 +169,7 @@ releases:
   - name: nextcloud
     namespace: lifeos-calendar
     chart: nextcloud/nextcloud
-    version: "9.0.3"
+    version: "9.2.0"
     values:
       - helm/values/nextcloud-values.yaml.gotmpl
     needs:
@@ -184,7 +184,7 @@ releases:
   - name: firefly-iii
     namespace: lifeos-finance
     chart: firefly-iii/firefly-iii
-    version: "1.9.12"
+    version: "1.10.1"
     values:
       - helm/values/firefly-iii-values.yaml.gotmpl
     needs:
@@ -194,7 +194,7 @@ releases:
   - name: firefly-iii-importer
     namespace: lifeos-finance
     chart: firefly-iii/importer
-    version: "1.5.1"
+    version: "1.6.0"
     values:
       - helm/values/firefly-iii-importer-values.yaml.gotmpl
     needs:

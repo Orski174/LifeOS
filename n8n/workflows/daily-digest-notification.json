@@ -1,5 +1,7 @@
 {
-  "name": "LifeOS — Daily Digest Notification",
+  "id": "98469cdb-351b-46b5-9c49-bec88c4f4316",
+  "name": "LifeOS \u2014 Daily Digest Notification",
+  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -16,19 +18,27 @@
       "name": "Daily 7:00 AM",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ]
     },
     {
       "parameters": {
-        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "due_date", "value": "today" },
-            { "name": "filter_by", "value": "due_date" },
-            { "name": "page_size", "value": "50" }
+            {
+              "name": "filter",
+              "value": "due_date >= now/d && due_date < now/d+1d && done = false"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
           ]
         },
         "options": {}
@@ -37,11 +47,20 @@
       "name": "Get Today's Tasks (Vikunja)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 200]
+      "position": [
+        500,
+        200
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
     },
     {
       "parameters": {
-        "url": "http://nextcloud.lifeos-calendar.svc.cluster.local/remote.php/dav/calendars/admin/personal/",
+        "url": "http://nextcloud.lifeos-calendar.svc.cluster.local:8080/remote.php/dav/calendars/admin/personal/",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBasicAuth",
         "method": "REPORT",
@@ -55,21 +74,34 @@
       "name": "Get Today's Events (Nextcloud CalDAV)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 400]
+      "position": [
+        500,
+        400
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "nextcloud-caldav",
+          "name": "Nextcloud CalDAV"
+        }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const tasks = $('Get Today\\'s Tasks (Vikunja)').all();\nconst events = $('Get Today\\'s Events (Nextcloud CalDAV)').all();\n\nconst taskCount = tasks[0]?.json?.length ?? 0;\nconst eventCount = events[0]?.json?.length ?? 0;\n\nconst message = [\n  `🌅 Good morning! Here is your LifeOS daily digest:`,\n  ``,\n  `✅ Tasks due today: ${taskCount}`,\n  `📅 Calendar events today: ${eventCount}`,\n  ``,\n  `Open your dashboard: https://lifeos.home`\n].join('\\n');\n\nreturn [{ json: { message, taskCount, eventCount } }];"
+        "jsCode": "const taskItems = $('Get Today\\'s Tasks (Vikunja)').all()\n  .map(i => i.json)\n  .filter(t => t && t.id);\n\n// Calendar is optional until Nextcloud is wired up (Phase 3):\n// the CalDAV node continues on error, and a failed/HTML/XML-less\n// response simply counts as 0 events.\nlet eventCount = 0;\ntry {\n  const ev = $('Get Today\\'s Events (Nextcloud CalDAV)').all();\n  const raw = ev[0]?.json;\n  const xml = typeof raw === 'string' ? raw : (typeof raw?.data === 'string' ? raw.data : '');\n  eventCount = (xml.match(/BEGIN:VEVENT/g) || []).length;\n} catch (e) { /* node errored \u2014 treat as no calendar */ }\n\nconst taskList = taskItems.slice(0, 8).map(t => `  \u2022 ${t.title}`).join('\\n');\nconst moreTasks = taskItems.length > 8 ? `\\n  \u2026 and ${taskItems.length - 8} more` : '';\n\nconst message = [\n  `\ud83c\udf05 Good morning! Here is your LifeOS daily digest:`,\n  ``,\n  `\u2705 Tasks due today: ${taskItems.length}`,\n  taskList ? taskList + moreTasks : '',\n  `\ud83d\udcc5 Calendar events today: ${eventCount}`,\n  ``,\n  `Tasks: https://tasks.jellyor.net`,\n].filter(l => l !== '').join('\\n');\n\nreturn [{ json: { message, taskCount: taskItems.length, eventCount } }];\n"
       },
       "id": "build-message",
       "name": "Build Digest Message",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [750, 300]
+      "position": [
+        750,
+        300
+      ]
     },
     {
       "parameters": {
-        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos/planning",
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos-planning",
         "method": "POST",
         "sendBody": true,
         "contentType": "raw",
@@ -78,35 +110,89 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Title", "value": "LifeOS Daily Digest" },
-            { "name": "Priority", "value": "default" },
-            { "name": "Tags", "value": "calendar,white_check_mark" }
+            {
+              "name": "Title",
+              "value": "LifeOS Daily Digest"
+            },
+            {
+              "name": "Priority",
+              "value": "default"
+            },
+            {
+              "name": "Tags",
+              "value": "calendar,white_check_mark"
+            }
           ]
         },
-        "options": {}
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "send-ntfy",
       "name": "Send ntfy Notification",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1000, 300]
+      "position": [
+        1000,
+        300
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ntfy-publisher",
+          "name": "ntfy Publisher"
+        }
+      }
     }
   ],
   "connections": {
     "Daily 7:00 AM": {
-      "main": [[
-        { "node": "Get Today's Tasks (Vikunja)", "type": "main", "index": 0 },
-        { "node": "Get Today's Events (Nextcloud CalDAV)", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "Get Today's Tasks (Vikunja)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Today's Events (Nextcloud CalDAV)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Today's Tasks (Vikunja)": {
-      "main": [[{ "node": "Build Digest Message", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build Digest Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Today's Events (Nextcloud CalDAV)": {
-      "main": [[{ "node": "Build Digest Message", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build Digest Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Build Digest Message": {
-      "main": [[{ "node": "Send ntfy Notification", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Send ntfy Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {

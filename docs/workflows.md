@@ -144,10 +144,10 @@ for using the LifeOS platform effectively.
 
 | Topic | Trigger |
 |---|---|
-| `lifeos/planning` | Daily digest, weekly review reminder, monthly review reminder |
-| `lifeos/tasks` | Task due today, task overdue, upcoming deadline |
-| `lifeos/finance` | Budget category exceeded, savings milestone reached |
-| `lifeos/goals` | Epic milestone completed, long-term goal progress update |
+| `lifeos-planning` | Daily digest, weekly review reminder, monthly review reminder |
+| `lifeos-tasks` | Task due today, task overdue, upcoming deadline |
+| `lifeos-finance` | Budget category exceeded, savings milestone reached |
+| `lifeos-goals` | Epic milestone completed, long-term goal progress update |
 
 Subscribe to all topics in the ntfy mobile app for consolidated notifications.
 

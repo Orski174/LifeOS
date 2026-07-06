@@ -1,5 +1,7 @@
 {
-  "name": "LifeOS — Weekly Planning Reminder",
+  "id": "6cee1231-5794-41e9-ba7e-340b67cb3e1a",
+  "name": "LifeOS \u2014 Weekly Planning Reminder",
+  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -7,7 +9,9 @@
           "interval": [
             {
               "field": "weeks",
-              "triggerAtDay": [0],
+              "triggerAtDay": [
+                0
+              ],
               "triggerAtHour": 18,
               "triggerAtMinute": 0
             }
@@ -18,21 +22,27 @@
       "name": "Sunday 6:00 PM",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ]
     },
     {
       "parameters": {
-        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "filter_by", "value": "done" },
-            { "name": "filter_value", "value": "true" },
-            { "name": "filter_comparator", "value": "equals" },
-            { "name": "filter_date_value", "value": "thisWeek" },
-            { "name": "page_size", "value": "100" }
+            {
+              "name": "filter",
+              "value": "done = true && done_at >= now/w"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
           ]
         },
         "options": {}
@@ -41,19 +51,33 @@
       "name": "Get Completed Tasks This Week (Vikunja)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 200]
+      "position": [
+        500,
+        200
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
     },
     {
       "parameters": {
-        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "filter_by", "value": "done" },
-            { "name": "filter_value", "value": "false" },
-            { "name": "filter_comparator", "value": "equals" }
+            {
+              "name": "filter",
+              "value": "done = false"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
           ]
         },
         "options": {}
@@ -62,18 +86,33 @@
       "name": "Get Open Tasks (Vikunja)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 400]
+      "position": [
+        500,
+        400
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
     },
     {
       "parameters": {
-        "url": "http://trilium.lifeos-productivity.svc.cluster.local/api/notes",
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/notes",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "search", "value": "type:text #template=weekly-review" },
-            { "name": "limit", "value": "1" }
+            {
+              "name": "search",
+              "value": "type:text #template=weekly-review"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
           ]
         },
         "options": {}
@@ -82,38 +121,47 @@
       "name": "Find Weekly Review Template (Trilium)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 600]
+      "position": [
+        500,
+        600
+      ]
     },
     {
       "parameters": {
-        "url": "http://trilium.lifeos-productivity.svc.cluster.local/api/notes",
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/notes",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "method": "POST",
         "sendBody": true,
         "contentType": "json",
-        "body": "={\n  \"parentNoteId\": \"weekly-reviews\",\n  \"title\": \"Weekly Review — {{ $now.startOf('week').format('YYYY-MM-DD') }} to {{ $now.endOf('week').format('YYYY-MM-DD') }}\",\n  \"type\": \"text\",\n  \"content\": \"<h2>Weekly Review</h2><p><strong>Week:</strong> {{ $now.format('W') }}</p><p><strong>Tasks completed this week:</strong> {{ $('Get Completed Tasks This Week (Vikunja)').item.json.length }}</p><p><strong>Open backlog:</strong> {{ $('Get Open Tasks (Vikunja)').item.json.length }}</p><h3>What went well?</h3><p></p><h3>What didn't go well?</h3><p></p><h3>Focus for next week</h3><ol><li></li><li></li><li></li></ol>\"\n}",
+        "body": "={\n  \"parentNoteId\": \"weekly-reviews\",\n  \"title\": \"Weekly Review \u2014 {{ $now.startOf('week').format('YYYY-MM-DD') }} to {{ $now.endOf('week').format('YYYY-MM-DD') }}\",\n  \"type\": \"text\",\n  \"content\": \"<h2>Weekly Review</h2><p><strong>Week:</strong> {{ $now.format('W') }}</p><p><strong>Tasks completed this week:</strong> {{ $('Get Completed Tasks This Week (Vikunja)').item.json.length }}</p><p><strong>Open backlog:</strong> {{ $('Get Open Tasks (Vikunja)').item.json.length }}</p><h3>What went well?</h3><p></p><h3>What didn't go well?</h3><p></p><h3>Focus for next week</h3><ol><li></li><li></li><li></li></ol>\"\n}",
         "options": {}
       },
       "id": "trilium-create-note",
       "name": "Create Weekly Review Note (Trilium)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [750, 400]
+      "position": [
+        750,
+        400
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const completed = $('Get Completed Tasks This Week (Vikunja)').first()?.json?.length ?? 0;\nconst openTasks = $('Get Open Tasks (Vikunja)').first()?.json?.length ?? 0;\n\nconst weekStart = new Date();\nweekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1);\nconst weekLabel = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;\n\nconst message = [\n  `📋 Time for your weekly review!`,\n  ``,\n  `Week of ${weekLabel}:`,\n  `  ✅ Tasks completed: ${completed}`,\n  `  📂 Open backlog: ${openTasks}`,\n  ``,\n  `A new Weekly Review note has been created in Trilium.`,\n  ``,\n  `Review your week: https://lifeos.home`\n].join('\\n');\n\nreturn [{ json: { message } }];"
+        "jsCode": "const completed = $('Get Completed Tasks This Week (Vikunja)').first()?.json?.length ?? 0;\nconst openTasks = $('Get Open Tasks (Vikunja)').first()?.json?.length ?? 0;\n\nconst weekStart = new Date();\nweekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1);\nconst weekLabel = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;\n\nconst message = [\n  `\ud83d\udccb Time for your weekly review!`,\n  ``,\n  `Week of ${weekLabel}:`,\n  `  \u2705 Tasks completed: ${completed}`,\n  `  \ud83d\udcc2 Open backlog: ${openTasks}`,\n  ``,\n  `A new Weekly Review note has been created in Trilium.`,\n  ``,\n  `Review your week: https://home.jellyor.net`\n].join('\\n');\n\nreturn [{ json: { message } }];"
       },
       "id": "build-weekly-message",
       "name": "Build Weekly Summary Message",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1000, 300]
+      "position": [
+        1000,
+        300
+      ]
     },
     {
       "parameters": {
-        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos/planning",
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos-planning",
         "method": "POST",
         "sendBody": true,
         "contentType": "raw",
@@ -122,40 +170,109 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Title", "value": "LifeOS Weekly Review" },
-            { "name": "Priority", "value": "high" },
-            { "name": "Tags", "value": "spiral_calendar,bar_chart" },
-            { "name": "Actions", "value": "view, Open Dashboard, https://lifeos.home, clear=true" }
+            {
+              "name": "Title",
+              "value": "LifeOS Weekly Review"
+            },
+            {
+              "name": "Priority",
+              "value": "high"
+            },
+            {
+              "name": "Tags",
+              "value": "spiral_calendar,bar_chart"
+            },
+            {
+              "name": "Actions",
+              "value": "view, Open Dashboard, https://home.jellyor.net, clear=true"
+            }
           ]
         },
-        "options": {}
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "send-ntfy",
       "name": "Send Weekly Reminder (ntfy)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1250, 300]
+      "position": [
+        1250,
+        300
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ntfy-publisher",
+          "name": "ntfy Publisher"
+        }
+      }
     }
   ],
   "connections": {
     "Sunday 6:00 PM": {
-      "main": [[
-        { "node": "Get Completed Tasks This Week (Vikunja)", "type": "main", "index": 0 },
-        { "node": "Get Open Tasks (Vikunja)", "type": "main", "index": 0 },
-        { "node": "Find Weekly Review Template (Trilium)", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "Get Completed Tasks This Week (Vikunja)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Open Tasks (Vikunja)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Find Weekly Review Template (Trilium)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Completed Tasks This Week (Vikunja)": {
-      "main": [[{ "node": "Create Weekly Review Note (Trilium)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Create Weekly Review Note (Trilium)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Open Tasks (Vikunja)": {
-      "main": [[{ "node": "Create Weekly Review Note (Trilium)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Create Weekly Review Note (Trilium)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Create Weekly Review Note (Trilium)": {
-      "main": [[{ "node": "Build Weekly Summary Message", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build Weekly Summary Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Build Weekly Summary Message": {
-      "main": [[{ "node": "Send Weekly Reminder (ntfy)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Send Weekly Reminder (ntfy)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {

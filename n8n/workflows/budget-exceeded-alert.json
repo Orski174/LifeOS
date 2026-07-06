@@ -1,5 +1,7 @@
 {
-  "name": "LifeOS — Budget Exceeded Alert",
+  "id": "1ed45e07-77b0-43d2-9797-da37d61da643",
+  "name": "LifeOS \u2014 Budget Exceeded Alert",
+  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -16,7 +18,10 @@
       "name": "Every 6 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ]
     },
     {
       "parameters": {
@@ -26,8 +31,14 @@
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "start", "value": "={{ $now.startOf('month').toISODate() }}" },
-            { "name": "end", "value": "={{ $now.endOf('month').toISODate() }}" }
+            {
+              "name": "start",
+              "value": "={{ $now.startOf('month').toISODate() }}"
+            },
+            {
+              "name": "end",
+              "value": "={{ $now.endOf('month').toISODate() }}"
+            }
           ]
         },
         "options": {}
@@ -36,17 +47,23 @@
       "name": "Get Current Budget Limits (Firefly III)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 300]
+      "position": [
+        500,
+        300
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const limits = $input.first()?.json?.data ?? [];\n\n// Find budgets where spent >= 90% of limit\nconst alerts = limits.filter(limit => {\n  const spent = parseFloat(limit.attributes?.spent ?? 0);\n  const amount = parseFloat(limit.attributes?.amount ?? 1);\n  const pct = Math.abs(spent) / amount;\n  return pct >= 0.9 && amount > 0;\n}).map(limit => {\n  const spent = Math.abs(parseFloat(limit.attributes?.spent ?? 0));\n  const amount = parseFloat(limit.attributes?.amount ?? 1);\n  const pct = (spent / amount * 100).toFixed(1);\n  const budgetName = limit.attributes?.budget_name ?? 'Unknown Budget';\n  return {\n    name: budgetName,\n    spent,\n    limit: amount,\n    pct,\n    exceeded: spent > amount\n  };\n});\n\nif (alerts.length === 0) {\n  return [{ json: { hasAlerts: false } }];\n}\n\nconst lines = alerts.map(a => \n  a.exceeded\n    ? `  🚨 ${a.name}: $${a.spent.toFixed(2)} / $${a.limit.toFixed(2)} (EXCEEDED by $${(a.spent - a.limit).toFixed(2)})`\n    : `  ⚠️ ${a.name}: ${a.pct}% used ($${a.spent.toFixed(2)} / $${a.limit.toFixed(2)})`\n);\n\nconst hasExceeded = alerts.some(a => a.exceeded);\nconst message = [\n  hasExceeded ? '🚨 Budget alert — category exceeded!' : '⚠️ Budget alert — approaching limit',\n  '',\n  ...lines,\n  '',\n  `Review: https://finance.lifeos.home`\n].join('\\n');\n\nreturn [{ json: { hasAlerts: true, hasExceeded, message, count: alerts.length } }];"
+        "jsCode": "const limits = $input.first()?.json?.data ?? [];\n\n// Find budgets where spent >= 90% of limit\nconst alerts = limits.filter(limit => {\n  const spent = parseFloat(limit.attributes?.spent ?? 0);\n  const amount = parseFloat(limit.attributes?.amount ?? 1);\n  const pct = Math.abs(spent) / amount;\n  return pct >= 0.9 && amount > 0;\n}).map(limit => {\n  const spent = Math.abs(parseFloat(limit.attributes?.spent ?? 0));\n  const amount = parseFloat(limit.attributes?.amount ?? 1);\n  const pct = (spent / amount * 100).toFixed(1);\n  const budgetName = limit.attributes?.budget_name ?? 'Unknown Budget';\n  return {\n    name: budgetName,\n    spent,\n    limit: amount,\n    pct,\n    exceeded: spent > amount\n  };\n});\n\nif (alerts.length === 0) {\n  return [{ json: { hasAlerts: false } }];\n}\n\nconst lines = alerts.map(a => \n  a.exceeded\n    ? `  \ud83d\udea8 ${a.name}: $${a.spent.toFixed(2)} / $${a.limit.toFixed(2)} (EXCEEDED by $${(a.spent - a.limit).toFixed(2)})`\n    : `  \u26a0\ufe0f ${a.name}: ${a.pct}% used ($${a.spent.toFixed(2)} / $${a.limit.toFixed(2)})`\n);\n\nconst hasExceeded = alerts.some(a => a.exceeded);\nconst message = [\n  hasExceeded ? '\ud83d\udea8 Budget alert \u2014 category exceeded!' : '\u26a0\ufe0f Budget alert \u2014 approaching limit',\n  '',\n  ...lines,\n  '',\n  `Review: https://finance.jellyor.net`\n].join('\\n');\n\nreturn [{ json: { hasAlerts: true, hasExceeded, message, count: alerts.length } }];"
       },
       "id": "check-budgets",
       "name": "Check Budget Status",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [750, 300]
+      "position": [
+        750,
+        300
+      ]
     },
     {
       "parameters": {
@@ -63,11 +80,14 @@
       "name": "Has Budget Alerts?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
-      "position": [1000, 300]
+      "position": [
+        1000,
+        300
+      ]
     },
     {
       "parameters": {
-        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos/finance",
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos-finance",
         "method": "POST",
         "sendBody": true,
         "contentType": "raw",
@@ -76,34 +96,87 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Title", "value": "={{ $json.hasExceeded ? 'Budget Exceeded!' : 'Budget Warning' }}" },
-            { "name": "Priority", "value": "={{ $json.hasExceeded ? 'urgent' : 'high' }}" },
-            { "name": "Tags", "value": "moneybag,warning" },
-            { "name": "Actions", "value": "view, Open Finance, https://finance.lifeos.home, clear=true" }
+            {
+              "name": "Title",
+              "value": "={{ $json.hasExceeded ? 'Budget Exceeded!' : 'Budget Warning' }}"
+            },
+            {
+              "name": "Priority",
+              "value": "={{ $json.hasExceeded ? 'urgent' : 'high' }}"
+            },
+            {
+              "name": "Tags",
+              "value": "moneybag,warning"
+            },
+            {
+              "name": "Actions",
+              "value": "view, Open Finance, https://finance.jellyor.net, clear=true"
+            }
           ]
         },
-        "options": {}
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "send-budget-alert",
       "name": "Send Budget Alert (ntfy)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1250, 200]
+      "position": [
+        1250,
+        200
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ntfy-publisher",
+          "name": "ntfy Publisher"
+        }
+      }
     }
   ],
   "connections": {
     "Every 6 Hours": {
-      "main": [[{ "node": "Get Current Budget Limits (Firefly III)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Get Current Budget Limits (Firefly III)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Current Budget Limits (Firefly III)": {
-      "main": [[{ "node": "Check Budget Status", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Check Budget Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Check Budget Status": {
-      "main": [[{ "node": "Has Budget Alerts?", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Has Budget Alerts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Has Budget Alerts?": {
       "main": [
-        [{ "node": "Send Budget Alert (ntfy)", "type": "main", "index": 0 }],
+        [
+          {
+            "node": "Send Budget Alert (ntfy)",
+            "type": "main",
+            "index": 0
+          }
+        ],
         []
       ]
     }

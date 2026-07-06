@@ -325,7 +325,7 @@ Grafana alerts can be configured on the analytics data:
 
 | Alert | Condition | Notification Channel |
 |---|---|---|
-| No journal entry for 3 days | `journal_entry = FALSE` for 3 rows | ntfy `lifeos/planning` |
-| Backlog growing >20% week over week | `total_open` increases | ntfy `lifeos/tasks` |
-| Budget category > 90% spent | `budget_spent / budget_limit > 0.9` | ntfy `lifeos/finance` |
-| Epic stalled (no progress in 2 weeks) | `completion_pct` unchanged | ntfy `lifeos/goals` |
+| No journal entry for 3 days | `journal_entry = FALSE` for 3 rows | ntfy `lifeos-planning` |
+| Backlog growing >20% week over week | `total_open` increases | ntfy `lifeos-tasks` |
+| Budget category > 90% spent | `budget_spent / budget_limit > 0.9` | ntfy `lifeos-finance` |
+| Epic stalled (no progress in 2 weeks) | `completion_pct` unchanged | ntfy `lifeos-goals` |

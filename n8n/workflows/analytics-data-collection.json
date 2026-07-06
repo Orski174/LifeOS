@@ -1,5 +1,7 @@
 {
-  "name": "LifeOS — Analytics Data Collection Pipeline",
+  "id": "d236991c-35ce-498d-aa3c-0bbe28b938e7",
+  "name": "LifeOS \u2014 Analytics Data Collection Pipeline",
+  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -16,20 +18,27 @@
       "name": "Daily 11:00 PM",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
-      "position": [250, 400]
+      "position": [
+        250,
+        400
+      ]
     },
     {
       "parameters": {
-        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "filter_by", "value": "done" },
-            { "name": "filter_value", "value": "true" },
-            { "name": "filter_comparator", "value": "equals" },
-            { "name": "filter_date_value", "value": "today" }
+            {
+              "name": "filter",
+              "value": "done = true && done_at >= now/d"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
           ]
         },
         "options": {}
@@ -38,19 +47,33 @@
       "name": "Get Tasks Completed Today (Vikunja)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 200]
+      "position": [
+        500,
+        200
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
     },
     {
       "parameters": {
-        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "filter_by", "value": "done" },
-            { "name": "filter_value", "value": "false" },
-            { "name": "filter_comparator", "value": "equals" }
+            {
+              "name": "filter",
+              "value": "done = false"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
           ]
         },
         "options": {}
@@ -59,22 +82,33 @@
       "name": "Get All Open Tasks (Vikunja)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 350]
+      "position": [
+        500,
+        350
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
     },
     {
       "parameters": {
-        "url": "http://vikunja.lifeos-productivity.svc.cluster.local/api/v1/tasks/all",
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "filter_by", "value": "due_date" },
-            { "name": "filter_value", "value": "now" },
-            { "name": "filter_comparator", "value": "less" },
-            { "name": "filter_by", "value": "done" },
-            { "name": "filter_value", "value": "false" },
-            { "name": "filter_comparator", "value": "equals" }
+            {
+              "name": "filter",
+              "value": "due_date < now && done = false"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
           ]
         },
         "options": {}
@@ -83,17 +117,29 @@
       "name": "Get Overdue Task Count (Vikunja)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 500]
+      "position": [
+        500,
+        500
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      }
     },
     {
       "parameters": {
-        "url": "http://trilium.lifeos-productivity.svc.cluster.local/api/notes",
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/notes",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "search", "value": "dateCreated >= today" }
+            {
+              "name": "search",
+              "value": "dateCreated >= today"
+            }
           ]
         },
         "options": {}
@@ -102,7 +148,10 @@
       "name": "Get Notes Created Today (Trilium)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 650]
+      "position": [
+        500,
+        650
+      ]
     },
     {
       "parameters": {
@@ -112,10 +161,22 @@
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            { "name": "start", "value": "={{ $today.toISODate() }}" },
-            { "name": "end", "value": "={{ $today.toISODate() }}" },
-            { "name": "type", "value": "expense" },
-            { "name": "page_size", "value": "100" }
+            {
+              "name": "start",
+              "value": "={{ $today.toISODate() }}"
+            },
+            {
+              "name": "end",
+              "value": "={{ $today.toISODate() }}"
+            },
+            {
+              "name": "type",
+              "value": "expense"
+            },
+            {
+              "name": "page_size",
+              "value": "100"
+            }
           ]
         },
         "options": {}
@@ -124,7 +185,10 @@
       "name": "Get Today's Transactions (Firefly III)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 800]
+      "position": [
+        500,
+        800
+      ]
     },
     {
       "parameters": {
@@ -134,7 +198,10 @@
       "name": "Build Analytics Rows",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [800, 500]
+      "position": [
+        800,
+        500
+      ]
     },
     {
       "parameters": {
@@ -146,7 +213,10 @@
       "name": "Upsert Task Metrics (PostgreSQL)",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.4,
-      "position": [1100, 300],
+      "position": [
+        1100,
+        300
+      ],
       "credentials": {
         "postgres": {
           "id": "lifeos-analytics-pg",
@@ -164,7 +234,10 @@
       "name": "Upsert Journal Metrics (PostgreSQL)",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.4,
-      "position": [1100, 500],
+      "position": [
+        1100,
+        500
+      ],
       "credentials": {
         "postgres": {
           "id": "lifeos-analytics-pg",
@@ -182,7 +255,10 @@
       "name": "Upsert Financial Metrics (PostgreSQL)",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.4,
-      "position": [1100, 700],
+      "position": [
+        1100,
+        700
+      ],
       "credentials": {
         "postgres": {
           "id": "lifeos-analytics-pg",
@@ -193,35 +269,111 @@
   ],
   "connections": {
     "Daily 11:00 PM": {
-      "main": [[
-        { "node": "Get Tasks Completed Today (Vikunja)", "type": "main", "index": 0 },
-        { "node": "Get All Open Tasks (Vikunja)", "type": "main", "index": 0 },
-        { "node": "Get Overdue Task Count (Vikunja)", "type": "main", "index": 0 },
-        { "node": "Get Notes Created Today (Trilium)", "type": "main", "index": 0 },
-        { "node": "Get Today's Transactions (Firefly III)", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "Get Tasks Completed Today (Vikunja)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get All Open Tasks (Vikunja)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Overdue Task Count (Vikunja)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Notes Created Today (Trilium)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Today's Transactions (Firefly III)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Tasks Completed Today (Vikunja)": {
-      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build Analytics Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get All Open Tasks (Vikunja)": {
-      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build Analytics Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Overdue Task Count (Vikunja)": {
-      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build Analytics Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Notes Created Today (Trilium)": {
-      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build Analytics Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Get Today's Transactions (Firefly III)": {
-      "main": [[{ "node": "Build Analytics Rows", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build Analytics Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Build Analytics Rows": {
-      "main": [[
-        { "node": "Upsert Task Metrics (PostgreSQL)", "type": "main", "index": 0 },
-        { "node": "Upsert Journal Metrics (PostgreSQL)", "type": "main", "index": 0 },
-        { "node": "Upsert Financial Metrics (PostgreSQL)", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "Upsert Task Metrics (PostgreSQL)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Journal Metrics (PostgreSQL)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Financial Metrics (PostgreSQL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {

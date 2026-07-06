@@ -90,10 +90,10 @@ when a new epic is created in Plane, or as part of daily/weekly planning reminde
 - No account required; self-hosted topics
 
 **Notification topics used**:
-- `lifeos/planning` — daily/weekly/monthly reminders
-- `lifeos/tasks` — overdue task alerts
-- `lifeos/finance` — budget alerts, financial milestones
-- `lifeos/goals` — epic and milestone notifications
+- `lifeos-planning` — daily/weekly/monthly reminders
+- `lifeos-tasks` — overdue task alerts
+- `lifeos-finance` — budget alerts, financial milestones
+- `lifeos-goals` — epic and milestone notifications
 
 ---
 
