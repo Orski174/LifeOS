@@ -1,6 +1,6 @@
 {
   "id": "98469cdb-351b-46b5-9c49-bec88c4f4316",
-  "name": "LifeOS \u2014 Daily Digest Notification",
+  "name": "LifeOS — Daily Digest Notification",
   "active": true,
   "nodes": [
     {
@@ -56,7 +56,9 @@
           "id": "vikunja-api",
           "name": "Vikunja API"
         }
-      }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -84,11 +86,13 @@
           "name": "Nextcloud CalDAV"
         }
       },
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "jsCode": "const taskItems = $('Get Today\\'s Tasks (Vikunja)').all()\n  .map(i => i.json)\n  .filter(t => t && t.id);\n\n// Calendar is optional until Nextcloud is wired up (Phase 3):\n// the CalDAV node continues on error, and a failed/HTML/XML-less\n// response simply counts as 0 events.\nlet eventCount = 0;\ntry {\n  const ev = $('Get Today\\'s Events (Nextcloud CalDAV)').all();\n  const raw = ev[0]?.json;\n  const xml = typeof raw === 'string' ? raw : (typeof raw?.data === 'string' ? raw.data : '');\n  eventCount = (xml.match(/BEGIN:VEVENT/g) || []).length;\n} catch (e) { /* node errored \u2014 treat as no calendar */ }\n\nconst taskList = taskItems.slice(0, 8).map(t => `  \u2022 ${t.title}`).join('\\n');\nconst moreTasks = taskItems.length > 8 ? `\\n  \u2026 and ${taskItems.length - 8} more` : '';\n\nconst message = [\n  `\ud83c\udf05 Good morning! Here is your LifeOS daily digest:`,\n  ``,\n  `\u2705 Tasks due today: ${taskItems.length}`,\n  taskList ? taskList + moreTasks : '',\n  `\ud83d\udcc5 Calendar events today: ${eventCount}`,\n  ``,\n  `Tasks: https://tasks.jellyor.net`,\n].filter(l => l !== '').join('\\n');\n\nreturn [{ json: { message, taskCount: taskItems.length, eventCount } }];\n"
+        "jsCode": "const taskItems = $('Get Today\\'s Tasks (Vikunja)').all()\n  .map(i => i.json)\n  .filter(t => t && t.id);\n\n// Calendar is optional until Nextcloud is wired up (Phase 3):\n// the CalDAV node continues on error, and a failed/HTML/XML-less\n// response simply counts as 0 events.\nlet eventCount = 0;\ntry {\n  const ev = $('Get Today\\'s Events (Nextcloud CalDAV)').all();\n  const raw = ev[0]?.json;\n  const xml = typeof raw === 'string' ? raw : (typeof raw?.data === 'string' ? raw.data : '');\n  eventCount = (xml.match(/BEGIN:VEVENT/g) || []).length;\n} catch (e) { /* node errored — treat as no calendar */ }\n\nconst taskList = taskItems.slice(0, 8).map(t => `  • ${t.title}`).join('\\n');\nconst moreTasks = taskItems.length > 8 ? `\\n  … and ${taskItems.length - 8} more` : '';\n\nconst message = [\n  `🌅 Good morning! Here is your LifeOS daily digest:`,\n  ``,\n  `✅ Tasks due today: ${taskItems.length}`,\n  taskList ? taskList + moreTasks : '',\n  `📅 Calendar events today: ${eventCount}`,\n  ``,\n  `Tasks: https://tasks.jellyor.net`,\n].filter(l => l !== '').join('\\n');\n\nreturn [{ json: { message, taskCount: taskItems.length, eventCount } }];\n"
       },
       "id": "build-message",
       "name": "Build Digest Message",
@@ -152,11 +156,6 @@
             "node": "Get Today's Tasks (Vikunja)",
             "type": "main",
             "index": 0
-          },
-          {
-            "node": "Get Today's Events (Nextcloud CalDAV)",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -165,7 +164,7 @@
       "main": [
         [
           {
-            "node": "Build Digest Message",
+            "node": "Get Today's Events (Nextcloud CalDAV)",
             "type": "main",
             "index": 0
           }
