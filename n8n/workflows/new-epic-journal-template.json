@@ -1,121 +1,195 @@
 {
   "id": "c364f176-70ed-4434-a195-74a4a4675f97",
-  "name": "LifeOS \u2014 New Epic Creates Journal Template",
-  "active": false,
+  "name": "LifeOS — New Epic Creates Journal Template",
+  "active": true,
   "nodes": [
     {
+      "id": "plane-webhook",
+      "name": "Plane Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "plane-epic-webhook",
       "parameters": {
         "httpMethod": "POST",
         "path": "plane-epic-webhook",
         "responseMode": "onReceived",
         "options": {}
-      },
-      "id": "webhook-plane",
-      "name": "Plane Webhook (New Issue/Epic)",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [
-        250,
-        300
-      ],
-      "webhookId": "plane-epic-webhook"
+      }
     },
     {
-      "parameters": {
-        "conditions": {
-          "string": [
-            {
-              "value1": "={{ $json.event }}",
-              "operation": "contains",
-              "value2": "issue.created"
-            },
-            {
-              "value1": "={{ $json.data?.sequence_id }}",
-              "operation": "isNotEmpty"
-            }
-          ]
-        },
-        "combineOperation": "all"
-      },
-      "id": "check-is-epic",
-      "name": "Is Epic / Significant Issue?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 1,
-      "position": [
-        500,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "const issue = $json.data;\nconst title = issue.name ?? 'Untitled Epic';\nconst description = issue.description_stripped ?? '';\nconst projectId = issue.project ?? '';\nconst issueId = issue.id ?? '';\nconst createdAt = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });\n\nconst noteContent = [\n  `<h2>Epic: ${title}</h2>`,\n  `<p><strong>Plane Issue ID:</strong> ${issueId}</p>`,\n  `<p><strong>Started:</strong> ${createdAt}</p>`,\n  description ? `<h3>Description</h3><p>${description}</p>` : '',\n  `<h3>Goals</h3><ul><li></li></ul>`,\n  `<h3>Key Milestones</h3><ul><li></li></ul>`,\n  `<h3>Progress Log</h3>`,\n  `<p><em>Add dated progress notes here as the epic evolves.</em></p>`,\n  `<h3>Notes & Learnings</h3><p></p>`\n].filter(Boolean).join('\\n');\n\nreturn [{ json: { title: `Epic: ${title}`, content: noteContent, issueId, projectId } }];"
-      },
-      "id": "build-epic-note",
-      "name": "Build Epic Note Content",
+      "id": "eval",
+      "name": "Evaluate Event",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        750,
-        200
-      ]
+        200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\n// Plane webhook: { event, action, data:{...} }. Fire only for a NEW issue\n// carrying the 'epic' label. Label payload shape varies by Plane version —\n// handle array of UUID strings OR array of {id,name} objects.\nconst b = $json.body ?? $json;\nconst event = b.event;\nconst action = b.action;\nconst d = b.data ?? {};\nconst EPIC_UUID = 'ab4fd1e1-5e70-48f5-868a-02b5a6a5a953';\nconst labels = Array.isArray(d.labels) ? d.labels : [];\nconst isEpic = labels.some(l =>\n  (typeof l === 'string' && l === EPIC_UUID) ||\n  (l && typeof l === 'object' && (l.id === EPIC_UUID || (l.name || '').toLowerCase() === 'epic'))\n);\nconst ok = event === 'issue' && action === 'created' && isEpic;\nreturn [{ json: {\n  ok,\n  issueId: d.id ?? '',\n  seq: d.sequence_id ?? '',\n  name: d.name ?? 'Untitled',\n  description: d.description_stripped ?? '',\n  projectId: d.project ?? '',\n  marker: 'plane-issue-' + (d.id ?? 'unknown'),\n} }];\n"
+      }
     },
     {
+      "id": "is-epic",
+      "name": "Is Epic Issue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.ok }}",
+              "value2": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "find",
+      "name": "Find Existing Note",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        -60
+      ],
+      "alwaysOutputData": true,
       "parameters": {
         "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/notes",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "method": "POST",
-        "sendBody": true,
-        "contentType": "json",
-        "body": "={\n  \"parentNoteId\": \"epics\",\n  \"title\": \"{{ $json.title }}\",\n  \"type\": \"text\",\n  \"content\": \"{{ $json.content }}\"\n}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "search",
+              "value": "={{ $json.marker }}"
+            }
+          ]
+        },
         "options": {}
       },
-      "id": "trilium-create-epic-note",
-      "name": "Create Epic Journal Note (Trilium)",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      }
+    },
+    {
+      "id": "not-dup",
+      "name": "Not a Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -60
+      ],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ ($('Find Existing Note').first().json.results || []).length }}",
+              "operation": "equal",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "build",
+      "name": "Build Epic Note",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "\nconst j = $('Evaluate Event').first().json;\nconst created = new Date().toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' });\nconst content =\n  '<h2>Epic: ' + j.name + '</h2>' +\n  '<p><strong>Plane issue:</strong> ' + j.seq + '</p>' +\n  '<p><strong>Started:</strong> ' + created + '</p>' +\n  '<p><!-- ' + j.marker + ' --></p>' +\n  (j.description ? '<h3>Description</h3><p>' + j.description + '</p>' : '') +\n  '<h3>Goals</h3><ul><li></li></ul>' +\n  '<h3>Key Milestones</h3><ul><li></li></ul>' +\n  '<h3>Notes</h3><p></p>';\nreturn [{ json: { title: 'Epic: ' + j.name, content, seq: j.seq } }];\n"
+      }
+    },
+    {
+      "id": "create",
+      "name": "Create Epic Note (Trilium)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1000,
-        200
-      ]
+        1200,
+        -120
+      ],
+      "parameters": {
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/create-note",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parentNoteId: 'I0sC6Ukdg6QP', title: $json.title, type: 'text', content: $json.content }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      }
     },
     {
+      "id": "notify",
+      "name": "Notify (ntfy)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1400,
+        -120
+      ],
       "parameters": {
         "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos-goals",
         "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "text/plain",
-        "body": "=\ud83c\udfaf New Epic created in Plane: {{ $('Build Epic Note Content').item.json.title }}\n\nA journal tracking note has been created in Trilium.\n\nView epic: https://plane.jellyor.net",
+        "body": "=🎯 New epic: {{ $('Build Epic Note').first().json.title }} — a tracking note was created in Trilium.",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "Title",
-              "value": "New Epic Created"
+              "value": "New Epic"
+            },
+            {
+              "name": "Tags",
+              "value": "dart"
             },
             {
               "name": "Priority",
               "value": "default"
             },
             {
-              "name": "Tags",
-              "value": "dart,memo"
+              "name": "Markdown",
+              "value": "yes"
+            },
+            {
+              "name": "Actions",
+              "value": "view, Open in Plane, https://plane.jellyor.net, clear=true"
             }
           ]
         },
-        "options": {},
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth"
+        "options": {}
       },
-      "id": "send-epic-ntfy",
-      "name": "Send Epic Created Notification (ntfy)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1250,
-        200
-      ],
       "credentials": {
         "httpBearerAuth": {
           "id": "ntfy-publisher",
@@ -125,22 +199,33 @@
     }
   ],
   "connections": {
-    "Plane Webhook (New Issue/Epic)": {
+    "Plane Webhook": {
       "main": [
         [
           {
-            "node": "Is Epic / Significant Issue?",
+            "node": "Evaluate Event",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Is Epic / Significant Issue?": {
+    "Evaluate Event": {
       "main": [
         [
           {
-            "node": "Build Epic Note Content",
+            "node": "Is Epic Issue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Epic Issue?": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Note",
             "type": "main",
             "index": 0
           }
@@ -148,22 +233,45 @@
         []
       ]
     },
-    "Build Epic Note Content": {
+    "Find Existing Note": {
       "main": [
         [
           {
-            "node": "Create Epic Journal Note (Trilium)",
+            "node": "Not a Duplicate?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Create Epic Journal Note (Trilium)": {
+    "Not a Duplicate?": {
       "main": [
         [
           {
-            "node": "Send Epic Created Notification (ntfy)",
+            "node": "Build Epic Note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Epic Note": {
+      "main": [
+        [
+          {
+            "node": "Create Epic Note (Trilium)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Epic Note (Trilium)": {
+      "main": [
+        [
+          {
+            "node": "Notify (ntfy)",
             "type": "main",
             "index": 0
           }
