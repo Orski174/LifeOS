@@ -1,7 +1,7 @@
 {
   "id": "6cee1231-5794-41e9-ba7e-340b67cb3e1a",
-  "name": "LifeOS \u2014 Weekly Planning Reminder",
-  "active": false,
+  "name": "LifeOS — Weekly Planning Reminder",
+  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -60,7 +60,9 @@
           "id": "vikunja-api",
           "name": "Vikunja API"
         }
-      }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -95,7 +97,9 @@
           "id": "vikunja-api",
           "name": "Vikunja API"
         }
-      }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -124,18 +128,27 @@
       "position": [
         500,
         600
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/notes",
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/create-note",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "method": "POST",
         "sendBody": true,
         "contentType": "json",
-        "body": "={\n  \"parentNoteId\": \"weekly-reviews\",\n  \"title\": \"Weekly Review \u2014 {{ $now.startOf('week').format('YYYY-MM-DD') }} to {{ $now.endOf('week').format('YYYY-MM-DD') }}\",\n  \"type\": \"text\",\n  \"content\": \"<h2>Weekly Review</h2><p><strong>Week:</strong> {{ $now.format('W') }}</p><p><strong>Tasks completed this week:</strong> {{ $('Get Completed Tasks This Week (Vikunja)').item.json.length }}</p><p><strong>Open backlog:</strong> {{ $('Get Open Tasks (Vikunja)').item.json.length }}</p><h3>What went well?</h3><p></p><h3>What didn't go well?</h3><p></p><h3>Focus for next week</h3><ol><li></li><li></li><li></li></ol>\"\n}",
-        "options": {}
+        "options": {},
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parentNoteId: 'sNKnZpFvwG8i', title: 'Weekly Review — ' + $now.startOf('week').toFormat('yyyy-MM-dd') + ' to ' + $now.endOf('week').toFormat('yyyy-MM-dd'), type: 'text', content: '<h2>Weekly Review</h2>' + '<p><strong>Week:</strong> ' + $now.toFormat('W') + '</p>' + '<p><strong>Tasks completed this week:</strong> ' + $('Get Completed Tasks This Week (Vikunja)').all().filter(i => i.json && i.json.id).length + '</p>' + '<p><strong>Open backlog:</strong> ' + $('Get Open Tasks (Vikunja)').all().filter(i => i.json && i.json.id).length + '</p>' + '<h3>What went well?</h3><p></p><h3>What did not go well?</h3><p></p>' + '<h3>Focus for next week</h3><ol><li></li><li></li><li></li></ol>' }) }}"
       },
       "id": "trilium-create-note",
       "name": "Create Weekly Review Note (Trilium)",
@@ -144,11 +157,17 @@
       "position": [
         750,
         400
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const completed = $('Get Completed Tasks This Week (Vikunja)').first()?.json?.length ?? 0;\nconst openTasks = $('Get Open Tasks (Vikunja)').first()?.json?.length ?? 0;\n\nconst weekStart = new Date();\nweekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1);\nconst weekLabel = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;\n\nconst message = [\n  `\ud83d\udccb Time for your weekly review!`,\n  ``,\n  `Week of ${weekLabel}:`,\n  `  \u2705 Tasks completed: ${completed}`,\n  `  \ud83d\udcc2 Open backlog: ${openTasks}`,\n  ``,\n  `A new Weekly Review note has been created in Trilium.`,\n  ``,\n  `Review your week: https://home.jellyor.net`\n].join('\\n');\n\nreturn [{ json: { message } }];"
+        "jsCode": "const completed = $('Get Completed Tasks This Week (Vikunja)').all().filter(i => i.json && i.json.id).length;\nconst openTasks = $('Get Open Tasks (Vikunja)').all().filter(i => i.json && i.json.id).length;\n\nconst weekStart = new Date();\nweekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1);\nconst weekLabel = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;\n\nconst message = [\n  `📋 Time for your weekly review!`,\n  ``,\n  `Week of ${weekLabel}:`,\n  `  ✅ Tasks completed: ${completed}`,\n  `  📂 Open backlog: ${openTasks}`,\n  ``,\n  `A new Weekly Review note has been created in Trilium.`,\n  ``,\n  `Review your week: https://home.jellyor.net`\n].join('\\n');\n\nreturn [{ json: { message } }];"
       },
       "id": "build-weekly-message",
       "name": "Build Weekly Summary Message",
@@ -216,16 +235,6 @@
             "node": "Get Completed Tasks This Week (Vikunja)",
             "type": "main",
             "index": 0
-          },
-          {
-            "node": "Get Open Tasks (Vikunja)",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Find Weekly Review Template (Trilium)",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -234,7 +243,7 @@
       "main": [
         [
           {
-            "node": "Create Weekly Review Note (Trilium)",
+            "node": "Get Open Tasks (Vikunja)",
             "type": "main",
             "index": 0
           }
@@ -242,6 +251,17 @@
       ]
     },
     "Get Open Tasks (Vikunja)": {
+      "main": [
+        [
+          {
+            "node": "Find Weekly Review Template (Trilium)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Weekly Review Template (Trilium)": {
       "main": [
         [
           {

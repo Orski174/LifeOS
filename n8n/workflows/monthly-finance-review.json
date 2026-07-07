@@ -1,7 +1,7 @@
 {
   "id": "6fd5882e-e4f3-4420-9c6f-eeea16e7e92f",
-  "name": "LifeOS \u2014 Monthly Finance Review",
-  "active": false,
+  "name": "LifeOS — Monthly Finance Review",
+  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -52,7 +52,15 @@
       "position": [
         500,
         200
-      ]
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "firefly-api",
+          "name": "Firefly III API"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -81,7 +89,15 @@
       "position": [
         500,
         400
-      ]
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "firefly-api",
+          "name": "Firefly III API"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -97,11 +113,19 @@
       "position": [
         500,
         600
-      ]
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "firefly-api",
+          "name": "Firefly III API"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "jsCode": "const expenses = $('Get Last Month Expenses by Category (Firefly III)').first()?.json ?? [];\nconst income = $('Get Last Month Income (Firefly III)').first()?.json ?? [];\n\nconst totalExpenses = expenses.reduce((sum, cat) => sum + parseFloat(cat.sum ?? 0), 0);\nconst totalIncome = income.reduce((sum, cat) => sum + parseFloat(cat.sum ?? 0), 0);\nconst savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome * 100).toFixed(1) : 0;\n\nconst monthName = new Date();\nmonthName.setMonth(monthName.getMonth() - 1);\nconst lastMonth = monthName.toLocaleString('default', { month: 'long', year: 'numeric' });\n\nconst topCategories = [...expenses]\n  .sort((a, b) => Math.abs(parseFloat(b.sum)) - Math.abs(parseFloat(a.sum)))\n  .slice(0, 3)\n  .map(cat => `  \u2022 ${cat.name}: $${Math.abs(parseFloat(cat.sum)).toFixed(2)}`)\n  .join('\\n');\n\nconst message = [\n  `\ud83d\udcb0 Monthly Finance Review \u2014 ${lastMonth}`,\n  ``,\n  `\ud83d\udce5 Total Income: $${totalIncome.toFixed(2)}`,\n  `\ud83d\udce4 Total Expenses: $${totalExpenses.toFixed(2)}`,\n  `\ud83d\udcbe Savings Rate: ${savingsRate}%`,\n  ``,\n  `Top spending categories:`,\n  topCategories,\n  ``,\n  `Review full report: https://finance.jellyor.net`\n].join('\\n');\n\nreturn [{ json: { message, totalIncome, totalExpenses, savingsRate } }];"
+        "jsCode": "const asArray = (name) => {\n  const items = $(name).all().map(i => i.json).filter(x => x && (x.difference_float !== undefined || x.name !== undefined));\n  if (items.length === 1 && Array.isArray(items[0])) return items[0];\n  return items;\n};\nconst expenses = asArray('Get Last Month Expenses by Category (Firefly III)');\nconst income = asArray('Get Last Month Income (Firefly III)');\nconst val = (c) => Math.abs(parseFloat(c.difference_float ?? 0));\nconst totalExpenses = expenses.reduce((s, c) => s + val(c), 0);\nconst totalIncome = income.reduce((s, c) => s + val(c), 0);\nconst savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome * 100).toFixed(1) : '0';\nconst d = new Date(); d.setMonth(d.getMonth() - 1);\nconst lastMonth = d.toLocaleString('default', { month: 'long', year: 'numeric' });\nconst topCategories = [...expenses].sort((a, b) => val(b) - val(a)).slice(0, 3)\n  .map(c => `  • ${c.name}: $${val(c).toFixed(2)}`).join('\\n');\nconst message = [\n  `💰 Monthly Finance Review — ${lastMonth}`, ``,\n  `📥 Total Income: $${totalIncome.toFixed(2)}`,\n  `📤 Total Expenses: $${totalExpenses.toFixed(2)}`,\n  `💾 Savings Rate: ${savingsRate}%`, ``,\n  `Top spending categories:`, topCategories || '  (none yet)', ``,\n  `Review full report: https://finance.jellyor.net`\n].join('\\n');\nreturn [{ json: { message, totalIncome, totalExpenses, savingsRate } }];"
       },
       "id": "build-finance-summary",
       "name": "Build Finance Summary",
@@ -114,14 +138,15 @@
     },
     {
       "parameters": {
-        "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/notes",
+        "url": "http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/create-note",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "method": "POST",
         "sendBody": true,
         "contentType": "json",
-        "body": "={\n  \"parentNoteId\": \"monthly-reviews\",\n  \"title\": \"Monthly Review \u2014 {{ $now.minus({months:1}).toFormat('MMMM yyyy') }}\",\n  \"type\": \"text\",\n  \"content\": \"<h2>Monthly Finance & Life Review</h2><p><strong>Month:</strong> {{ $now.minus({months:1}).toFormat('MMMM yyyy') }}</p><h3>Financial Summary</h3><ul><li>Total Income: ${{ $('Build Finance Summary').item.json.totalIncome.toFixed(2) }}</li><li>Total Expenses: ${{ $('Build Finance Summary').item.json.totalExpenses.toFixed(2) }}</li><li>Savings Rate: {{ $('Build Finance Summary').item.json.savingsRate }}%</li></ul><h3>Top Achievements</h3><p></p><h3>Key Learnings</h3><p></p><h3>Goals for Next Month</h3><ol><li></li><li></li><li></li></ol><h3>Budget Adjustments</h3><p></p>\"\n}",
-        "options": {}
+        "options": {},
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parentNoteId: 'okleorWEEldz', title: 'Monthly Review — ' + $now.minus({months:1}).toFormat('MMMM yyyy'), type: 'text', content: '<h2>Monthly Finance and Life Review</h2>' + '<p><strong>Month:</strong> ' + $now.minus({months:1}).toFormat('MMMM yyyy') + '</p>' + '<h3>Financial Summary</h3><ul>' + '<li>Total Income: $' + $('Build Finance Summary').first().json.totalIncome.toFixed(2) + '</li>' + '<li>Total Expenses: $' + $('Build Finance Summary').first().json.totalExpenses.toFixed(2) + '</li>' + '<li>Savings Rate: ' + $('Build Finance Summary').first().json.savingsRate + '%</li></ul>' + '<h3>Top Achievements</h3><p></p><h3>Key Learnings</h3><p></p>' + '<h3>Goals for Next Month</h3><ol><li></li><li></li><li></li></ol>' + '<h3>Budget Adjustments</h3><p></p>' }) }}"
       },
       "id": "trilium-monthly-note",
       "name": "Create Monthly Review Note (Trilium)",
@@ -130,7 +155,13 @@
       "position": [
         1000,
         200
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      }
     },
     {
       "parameters": {
@@ -189,16 +220,6 @@
             "node": "Get Last Month Expenses by Category (Firefly III)",
             "type": "main",
             "index": 0
-          },
-          {
-            "node": "Get Last Month Income (Firefly III)",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Get Budgets (Firefly III)",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -207,7 +228,7 @@
       "main": [
         [
           {
-            "node": "Build Finance Summary",
+            "node": "Get Last Month Income (Firefly III)",
             "type": "main",
             "index": 0
           }
@@ -215,6 +236,17 @@
       ]
     },
     "Get Last Month Income (Firefly III)": {
+      "main": [
+        [
+          {
+            "node": "Get Budgets (Firefly III)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Budgets (Firefly III)": {
       "main": [
         [
           {
