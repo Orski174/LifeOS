@@ -125,7 +125,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const asArray = (name) => {\n  const items = $(name).all().map(i => i.json).filter(x => x && (x.difference_float !== undefined || x.name !== undefined));\n  if (items.length === 1 && Array.isArray(items[0])) return items[0];\n  return items;\n};\nconst expenses = asArray('Get Last Month Expenses by Category (Firefly III)');\nconst income = asArray('Get Last Month Income (Firefly III)');\nconst val = (c) => Math.abs(parseFloat(c.difference_float ?? 0));\nconst totalExpenses = expenses.reduce((s, c) => s + val(c), 0);\nconst totalIncome = income.reduce((s, c) => s + val(c), 0);\nconst savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome * 100).toFixed(1) : '0';\nconst d = new Date(); d.setMonth(d.getMonth() - 1);\nconst lastMonth = d.toLocaleString('default', { month: 'long', year: 'numeric' });\nconst topCategories = [...expenses].sort((a, b) => val(b) - val(a)).slice(0, 3)\n  .map(c => `  • ${c.name}: $${val(c).toFixed(2)}`).join('\\n');\nconst message = [\n  `💰 Monthly Finance Review — ${lastMonth}`, ``,\n  `📥 Total Income: $${totalIncome.toFixed(2)}`,\n  `📤 Total Expenses: $${totalExpenses.toFixed(2)}`,\n  `💾 Savings Rate: ${savingsRate}%`, ``,\n  `Top spending categories:`, topCategories || '  (none yet)', ``,\n  `Review full report: https://finance.jellyor.net`\n].join('\\n');\nreturn [{ json: { message, totalIncome, totalExpenses, savingsRate } }];"
+        "jsCode": "const asArray = (name) => {\n  const items = $(name).all().map(i => i.json).filter(x => x && (x.difference_float !== undefined || x.name !== undefined));\n  if (items.length === 1 && Array.isArray(items[0])) return items[0];\n  return items;\n};\nconst expenses = asArray('Get Last Month Expenses by Category (Firefly III)');\nconst income = asArray('Get Last Month Income (Firefly III)');\nconst val = (c) => Math.abs(parseFloat(c.difference_float ?? 0));\nconst totalExpenses = expenses.reduce((s, c) => s + val(c), 0);\nconst totalIncome = income.reduce((s, c) => s + val(c), 0);\nconst savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome * 100).toFixed(1) : '0';\nconst d = new Date(); d.setMonth(d.getMonth() - 1);\nconst lastMonth = d.toLocaleString('default', { month: 'long', year: 'numeric' });\nconst topCategories = [...expenses].sort((a, b) => val(b) - val(a)).slice(0, 3)\n  .map(c => `  • ${c.name}: $${val(c).toFixed(2)}`).join('\\n');\nconst message = [\n  `💰 Monthly Finance Review — ${lastMonth}`, ``,\n  `📥 Total Income: $${totalIncome.toFixed(2)}`,\n  `📤 Total Expenses: $${totalExpenses.toFixed(2)}`,\n  `💾 Savings Rate: ${savingsRate}%`, ``,\n  `Top spending categories:`, topCategories || '  (none yet)'\n].join('\\n');\nreturn [{ json: { message, totalIncome, totalExpenses, savingsRate } }];"
       },
       "id": "build-finance-summary",
       "name": "Build Finance Summary",
@@ -146,7 +146,7 @@
         "contentType": "json",
         "options": {},
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ parentNoteId: 'okleorWEEldz', title: 'Monthly Review — ' + $now.minus({months:1}).toFormat('MMMM yyyy'), type: 'text', content: '<h2>Monthly Finance and Life Review</h2>' + '<p><strong>Month:</strong> ' + $now.minus({months:1}).toFormat('MMMM yyyy') + '</p>' + '<h3>Financial Summary</h3><ul>' + '<li>Total Income: $' + $('Build Finance Summary').first().json.totalIncome.toFixed(2) + '</li>' + '<li>Total Expenses: $' + $('Build Finance Summary').first().json.totalExpenses.toFixed(2) + '</li>' + '<li>Savings Rate: ' + $('Build Finance Summary').first().json.savingsRate + '%</li></ul>' + '<h3>Top Achievements</h3><p></p><h3>Key Learnings</h3><p></p>' + '<h3>Goals for Next Month</h3><ol><li></li><li></li><li></li></ol>' + '<h3>Budget Adjustments</h3><p></p>' }) }}"
+        "jsonBody": "={{ JSON.stringify({ parentNoteId: 'okleorWEEldz', title: 'Monthly Review — ' + $now.minus({months:1}).toFormat('MMMM yyyy'), type: 'text', content: '<h2>Monthly Finance and Life Review</h2>' + '<p><strong>Month:</strong> ' + $now.minus({months:1}).toFormat('MMMM yyyy') + '</p>' + '<h3>Financial Summary</h3><ul>' + '<li>Total Income: $' + $('Build Finance Summary').first().json.totalIncome.toFixed(2) + '</li>' + '<li>Total Expenses: $' + $('Build Finance Summary').first().json.totalExpenses.toFixed(2) + '</li>' + '<li>Savings Rate: ' + $('Build Finance Summary').first().json.savingsRate + '%</li></ul>' + '<h3>By the numbers</h3><ul>' + '<li>Tasks completed: ' + $('Get Month Metrics (PostgreSQL)').first().json.tasks_done + '</li>' + '<li>Journal entries: ' + $('Get Month Metrics (PostgreSQL)').first().json.journal_days + '</li>' + '<li>Longest streak: ' + $('Get Month Metrics (PostgreSQL)').first().json.streak + ' days</li></ul>' + '<h3>Top Achievements</h3><p></p><h3>Key Learnings</h3><p></p>' + '<h3>Goals for Next Month</h3><ol><li></li><li></li><li></li></ol>' + '<h3>Budget Adjustments</h3><p></p>' }) }}"
       },
       "id": "trilium-monthly-note",
       "name": "Create Monthly Review Note (Trilium)",
@@ -188,7 +188,11 @@
             },
             {
               "name": "Actions",
-              "value": "view, Open Finance, https://finance.jellyor.net, clear=true"
+              "value": "=view, Open Finance, https://finance.jellyor.net, clear=true; view, Open Review Note, https://notes.jellyor.net/#{{ $('Create Monthly Review Note (Trilium)').first().json.note.noteId }}, clear=true"
+            },
+            {
+              "name": "Markdown",
+              "value": "yes"
             }
           ]
         },
@@ -208,6 +212,26 @@
         "httpBearerAuth": {
           "id": "ntfy-publisher",
           "name": "ntfy Publisher"
+        }
+      }
+    },
+    {
+      "id": "mo-metrics",
+      "name": "Get Month Metrics (PostgreSQL)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT COALESCE(SUM(completed),0) FROM task_metrics WHERE date >= date_trunc('month',CURRENT_DATE - INTERVAL '1 month') AND date < date_trunc('month',CURRENT_DATE)) AS tasks_done, (SELECT COUNT(*) FROM journal_metrics WHERE journal_entry AND date >= date_trunc('month',CURRENT_DATE - INTERVAL '1 month') AND date < date_trunc('month',CURRENT_DATE)) AS journal_days, (SELECT COALESCE(MAX(streak_day),0) FROM journal_metrics WHERE date >= date_trunc('month',CURRENT_DATE - INTERVAL '1 month') AND date < date_trunc('month',CURRENT_DATE)) AS streak"
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lifeos-analytics-pg",
+          "name": "LifeOS Analytics PostgreSQL"
         }
       }
     }
@@ -261,12 +285,29 @@
       "main": [
         [
           {
-            "node": "Create Monthly Review Note (Trilium)",
+            "node": "Get Month Metrics (PostgreSQL)",
             "type": "main",
             "index": 0
-          },
+          }
+        ]
+      ]
+    },
+    "Create Monthly Review Note (Trilium)": {
+      "main": [
+        [
           {
             "node": "Send Finance Review Notification (ntfy)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Month Metrics (PostgreSQL)": {
+      "main": [
+        [
+          {
+            "node": "Create Monthly Review Note (Trilium)",
             "type": "main",
             "index": 0
           }

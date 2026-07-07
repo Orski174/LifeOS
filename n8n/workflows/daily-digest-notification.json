@@ -62,37 +62,7 @@
     },
     {
       "parameters": {
-        "url": "http://nextcloud.lifeos-calendar.svc.cluster.local:8080/remote.php/dav/calendars/admin/personal/",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBasicAuth",
-        "method": "REPORT",
-        "sendBody": true,
-        "contentType": "raw",
-        "rawContentType": "application/xml",
-        "body": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><C:calendar-query xmlns:D=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><D:prop><D:getetag/><C:calendar-data/></D:prop><C:filter><C:comp-filter name=\"VCALENDAR\"><C:comp-filter name=\"VEVENT\"><C:time-range start=\"{{$now.startOf('day').format('YYYYMMDDTHHmmss')}}Z\" end=\"{{$now.endOf('day').format('YYYYMMDDTHHmmss')}}Z\"/></C:comp-filter></C:comp-filter></C:filter></C:calendar-query>",
-        "options": {}
-      },
-      "id": "nextcloud-calendar",
-      "name": "Get Today's Events (Nextcloud CalDAV)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        500,
-        400
-      ],
-      "credentials": {
-        "httpBasicAuth": {
-          "id": "nextcloud-caldav",
-          "name": "Nextcloud CalDAV"
-        }
-      },
-      "onError": "continueRegularOutput",
-      "executeOnce": true,
-      "alwaysOutputData": true
-    },
-    {
-      "parameters": {
-        "jsCode": "const taskItems = $('Get Today\\'s Tasks (Vikunja)').all()\n  .map(i => i.json)\n  .filter(t => t && t.id);\n\n// Calendar is optional until Nextcloud is wired up (Phase 3):\n// the CalDAV node continues on error, and a failed/HTML/XML-less\n// response simply counts as 0 events.\nlet eventCount = 0;\ntry {\n  const ev = $('Get Today\\'s Events (Nextcloud CalDAV)').all();\n  const raw = ev[0]?.json;\n  const xml = typeof raw === 'string' ? raw : (typeof raw?.data === 'string' ? raw.data : '');\n  eventCount = (xml.match(/BEGIN:VEVENT/g) || []).length;\n} catch (e) { /* node errored — treat as no calendar */ }\n\nconst taskList = taskItems.slice(0, 8).map(t => `  • ${t.title}`).join('\\n');\nconst moreTasks = taskItems.length > 8 ? `\\n  … and ${taskItems.length - 8} more` : '';\n\nconst message = [\n  `🌅 Good morning! Here is your LifeOS daily digest:`,\n  ``,\n  `✅ Tasks due today: ${taskItems.length}`,\n  taskList ? taskList + moreTasks : '',\n  `📅 Calendar events today: ${eventCount}`,\n  ``,\n  `Tasks: https://tasks.jellyor.net`,\n].filter(l => l !== '').join('\\n');\n\nreturn [{ json: { message, taskCount: taskItems.length, eventCount } }];\n"
+        "jsCode": "const dueToday = $('Get Today\\'s Tasks (Vikunja)').all().map(i => i.json).filter(t => t && t.id);\nconst overdue  = $('Get Overdue Tasks (Vikunja)').all().map(i => i.json).filter(t => t && t.id);\n\nconst taskList = dueToday.slice(0, 8).map(t => `  • ${t.title}`).join('\\n');\nconst moreTasks = dueToday.length > 8 ? `\\n  … and ${dueToday.length - 8} more` : '';\n\nconst lines = [\n  `🌅 Good morning! Here's your day:`,\n  ``,\n  `✅ Due today: ${dueToday.length}`,\n];\nif (taskList) lines.push(taskList + moreTasks);\nif (overdue.length) lines.push(``, `⏳ Also overdue: ${overdue.length}`);\n\nreturn [{ json: { message: lines.join('\\n'), dueCount: dueToday.length, overdueCount: overdue.length } }];"
       },
       "id": "build-message",
       "name": "Build Digest Message",
@@ -124,7 +94,15 @@
             },
             {
               "name": "Tags",
-              "value": "calendar,white_check_mark"
+              "value": "sunrise"
+            },
+            {
+              "name": "Markdown",
+              "value": "yes"
+            },
+            {
+              "name": "Actions",
+              "value": "=view, Open Tasks, https://tasks.jellyor.net, clear=true; view, Today's Journal, https://notes.jellyor.net/#{{ $('Get Today\\'s Day Note (Trilium)').first().json.noteId }}, clear=true"
             }
           ]
         },
@@ -146,6 +124,67 @@
           "name": "ntfy Publisher"
         }
       }
+    },
+    {
+      "parameters": {
+        "url": "http://vikunja.lifeos-productivity.svc.cluster.local:3456/api/v1/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filter",
+              "value": "due_date < now && done = false"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dg-overdue",
+      "name": "Get Overdue Tasks (Vikunja)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        200
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "vikunja-api",
+          "name": "Vikunja API"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "dg-daynote",
+      "name": "Get Today's Day Note (Trilium)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "parameters": {
+        "url": "=http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/calendar/days/{{ $now.toFormat('yyyy-MM-dd') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      },
+      "position": [
+        1100,
+        0
+      ]
     }
   ],
   "connections": {
@@ -164,14 +203,25 @@
       "main": [
         [
           {
-            "node": "Get Today's Events (Nextcloud CalDAV)",
+            "node": "Get Overdue Tasks (Vikunja)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Get Today's Events (Nextcloud CalDAV)": {
+    "Get Overdue Tasks (Vikunja)": {
+      "main": [
+        [
+          {
+            "node": "Get Today's Day Note (Trilium)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Today's Day Note (Trilium)": {
       "main": [
         [
           {

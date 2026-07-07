@@ -60,7 +60,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const j = $input.first()?.json;\nconst limits = Array.isArray(j) ? j : (Array.isArray(j?.data) ? j.data : []);\n\n// Find budgets where spent >= 90% of limit\nconst alerts = limits.filter(limit => {\n  const spent = parseFloat(limit.attributes?.spent ?? 0);\n  const amount = parseFloat(limit.attributes?.amount ?? 1);\n  const pct = Math.abs(spent) / amount;\n  return pct >= 0.9 && amount > 0;\n}).map(limit => {\n  const spent = Math.abs(parseFloat(limit.attributes?.spent ?? 0));\n  const amount = parseFloat(limit.attributes?.amount ?? 1);\n  const pct = (spent / amount * 100).toFixed(1);\n  const budgetName = limit.attributes?.budget_name ?? 'Unknown Budget';\n  return {\n    name: budgetName,\n    spent,\n    limit: amount,\n    pct,\n    exceeded: spent > amount\n  };\n});\n\nif (alerts.length === 0) {\n  return [{ json: { hasAlerts: false } }];\n}\n\nconst lines = alerts.map(a => \n  a.exceeded\n    ? `  🚨 ${a.name}: $${a.spent.toFixed(2)} / $${a.limit.toFixed(2)} (EXCEEDED by $${(a.spent - a.limit).toFixed(2)})`\n    : `  ⚠️ ${a.name}: ${a.pct}% used ($${a.spent.toFixed(2)} / $${a.limit.toFixed(2)})`\n);\n\nconst hasExceeded = alerts.some(a => a.exceeded);\nconst message = [\n  hasExceeded ? '🚨 Budget alert — category exceeded!' : '⚠️ Budget alert — approaching limit',\n  '',\n  ...lines,\n  '',\n  `Review: https://finance.jellyor.net`\n].join('\\n');\n\nreturn [{ json: { hasAlerts: true, hasExceeded, message, count: alerts.length } }];"
+        "jsCode": "const j = $input.first()?.json;\nconst limits = Array.isArray(j) ? j : (Array.isArray(j?.data) ? j.data : []);\n\n// Find budgets where spent >= 90% of limit\nconst alerts = limits.filter(limit => {\n  const spent = parseFloat(limit.attributes?.spent ?? 0);\n  const amount = parseFloat(limit.attributes?.amount ?? 1);\n  const pct = Math.abs(spent) / amount;\n  return pct >= 0.9 && amount > 0;\n}).map(limit => {\n  const spent = Math.abs(parseFloat(limit.attributes?.spent ?? 0));\n  const amount = parseFloat(limit.attributes?.amount ?? 1);\n  const pct = (spent / amount * 100).toFixed(1);\n  const budgetName = limit.attributes?.budget_name ?? 'Unknown Budget';\n  return {\n    name: budgetName,\n    spent,\n    limit: amount,\n    pct,\n    exceeded: spent > amount\n  };\n});\n\nif (alerts.length === 0) {\n  return [{ json: { hasAlerts: false } }];\n}\n\nconst lines = alerts.map(a => \n  a.exceeded\n    ? `  🚨 ${a.name}: $${a.spent.toFixed(2)} / $${a.limit.toFixed(2)} (EXCEEDED by $${(a.spent - a.limit).toFixed(2)})`\n    : `  ⚠️ ${a.name}: ${a.pct}% used ($${a.spent.toFixed(2)} / $${a.limit.toFixed(2)})`\n);\n\nconst hasExceeded = alerts.some(a => a.exceeded);\nconst message = [\n  hasExceeded ? '🚨 Budget alert — category exceeded!' : '⚠️ Budget alert — approaching limit',\n  '',\n  ...lines,\n].join('\\n');\n\nreturn [{ json: { hasAlerts: true, hasExceeded, message, count: alerts.length } }];"
       },
       "id": "check-budgets",
       "name": "Check Budget Status",
@@ -117,6 +117,10 @@
             {
               "name": "Actions",
               "value": "view, Open Finance, https://finance.jellyor.net, clear=true"
+            },
+            {
+              "name": "Markdown",
+              "value": "yes"
             }
           ]
         },

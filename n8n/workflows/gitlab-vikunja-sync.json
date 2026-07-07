@@ -381,6 +381,14 @@
             {
               "name": "Tags",
               "value": "arrows_counterclockwise"
+            },
+            {
+              "name": "Markdown",
+              "value": "yes"
+            },
+            {
+              "name": "Actions",
+              "value": "view, Open Work, https://tasks.jellyor.net, clear=true"
             }
           ]
         },

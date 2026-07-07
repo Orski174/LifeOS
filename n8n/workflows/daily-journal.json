@@ -1,0 +1,291 @@
+{
+  "id": "ec0afddc-8daf-4fcc-89c6-b29a7e91e677",
+  "name": "LifeOS — Daily Journal",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "cron-seed",
+      "name": "Morning 6:45 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        -120
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6,
+              "triggerAtMinute": 45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "seed-daynote",
+      "name": "Get Day Note (seed-daynote)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        200,
+        -120
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "parameters": {
+        "url": "=http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/calendar/days/{{ $now.toFormat('yyyy-MM-dd') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      }
+    },
+    {
+      "id": "seed-content",
+      "name": "Get Day Note Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        -120
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "parameters": {
+        "url": "=http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/notes/{{ $('Get Day Note (seed-daynote)').first().json.noteId }}/content",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      }
+    },
+    {
+      "id": "seed-if",
+      "name": "Journal Missing?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $('Get Day Note Content').first().json.data || '' }}",
+              "operation": "notContains",
+              "value2": "Daily Journal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "seed-put",
+      "name": "Seed Journal Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        -180
+      ],
+      "parameters": {
+        "url": "=http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/notes/{{ $('Get Day Note (seed-daynote)').first().json.noteId }}/content",
+        "method": "PUT",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ ($('Get Day Note Content').first().json.data || '') + \"<h2>\\ud83d\\udcd4 Daily Journal</h2><h3>\\ud83d\\ude4f Gratitude</h3><ul><li></li></ul><h3>\\ud83c\\udfaf Today's Intentions</h3><ol><li></li><li></li><li></li></ol><h3>\\ud83d\\udcdd What happened / Tasks done</h3><p></p><h3>\\ud83d\\udcad Reflection</h3><p></p><h3>\\ud83d\\ude0a Mood (1\\u20135)</h3><p></p><h3>\\u26a1 Energy (1\\u20135)</h3><p></p><h3>\\ud83c\\udf19 Tomorrow</h3><p></p>\" }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      }
+    },
+    {
+      "id": "cron-nudge",
+      "name": "Evening 8:00 PM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        120
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 20,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "nudge-daynote",
+      "name": "Get Day Note (nudge-daynote)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        200,
+        120
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "parameters": {
+        "url": "=http://trilium.lifeos-productivity.svc.cluster.local:8080/etapi/calendar/days/{{ $now.toFormat('yyyy-MM-dd') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "trilium-api",
+          "name": "Trilium ETAPI"
+        }
+      }
+    },
+    {
+      "id": "nudge-ntfy",
+      "name": "Send Journal Nudge (ntfy)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        120
+      ],
+      "parameters": {
+        "url": "http://ntfy.lifeos-notify.svc.cluster.local/lifeos-planning",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "📔 How was today? Take a couple of minutes to reflect and log your mood.",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Title",
+              "value": "Daily Journal"
+            },
+            {
+              "name": "Tags",
+              "value": "notebook_with_decorative_cover"
+            },
+            {
+              "name": "Priority",
+              "value": "default"
+            },
+            {
+              "name": "Markdown",
+              "value": "yes"
+            },
+            {
+              "name": "Actions",
+              "value": "=view, Open Today's Journal, https://notes.jellyor.net/#{{ $('Get Day Note (nudge-daynote)').first().json.noteId }}, clear=true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ntfy-publisher",
+          "name": "ntfy Publisher"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Morning 6:45 AM": {
+      "main": [
+        [
+          {
+            "node": "Get Day Note (seed-daynote)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Day Note (seed-daynote)": {
+      "main": [
+        [
+          {
+            "node": "Get Day Note Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Day Note Content": {
+      "main": [
+        [
+          {
+            "node": "Journal Missing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evening 8:00 PM": {
+      "main": [
+        [
+          {
+            "node": "Get Day Note (nudge-daynote)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Day Note (nudge-daynote)": {
+      "main": [
+        [
+          {
+            "node": "Send Journal Nudge (ntfy)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Journal Missing?": {
+      "main": [
+        [
+          {
+            "node": "Seed Journal Template",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  }
+}

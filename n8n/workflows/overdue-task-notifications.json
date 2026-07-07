@@ -1,6 +1,6 @@
 {
   "id": "b4505ef8-f6d7-421e-8cb4-98a1d8433db6",
-  "name": "LifeOS \u2014 Overdue Task Notifications",
+  "name": "LifeOS — Overdue Task Notifications",
   "active": true,
   "nodes": [
     {
@@ -81,7 +81,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const tasks = $input.all().map(i => i.json).filter(t => t && t.id);\nconst count = tasks.length;\n\nconst taskList = tasks\n  .slice(0, 5)\n  .map(t => `  \u2022 ${t.title} (due: ${new Date(t.due_date).toLocaleDateString()})`)\n  .join('\\n');\n\nconst moreText = count > 5 ? `\\n  \u2026 and ${count - 5} more` : '';\n\nconst message = [\n  `\u26a0\ufe0f You have ${count} overdue task${count === 1 ? '' : 's'}:`,\n  ``,\n  taskList + moreText,\n  ``,\n  `Review them: https://tasks.jellyor.net`,\n].join('\\n');\n\nreturn [{ json: { message, count } }];\n"
+        "jsCode": "const tasks = $input.all().map(i => i.json).filter(t => t && t.id);\nconst count = tasks.length;\n\nconst taskList = tasks\n  .slice(0, 5)\n  .map(t => `  • ${t.title} (due: ${new Date(t.due_date).toLocaleDateString()})`)\n  .join('\\n');\n\nconst moreText = count > 5 ? `\\n  … and ${count - 5} more` : '';\n\nconst message = [\n  `⚠️ You have ${count} overdue task${count === 1 ? '' : 's'}:`,\n  ``,\n  taskList + moreText,\n].join('\\n');\n\nreturn [{ json: { message, count } }];\n"
       },
       "id": "build-overdue-message",
       "name": "Build Overdue Message",
@@ -109,15 +109,19 @@
             },
             {
               "name": "Priority",
-              "value": "urgent"
+              "value": "high"
             },
             {
               "name": "Tags",
-              "value": "warning,rotating_light"
+              "value": "hourglass_flowing_sand"
             },
             {
               "name": "Actions",
               "value": "view, Open Tasks, https://tasks.jellyor.net, clear=true"
+            },
+            {
+              "name": "Markdown",
+              "value": "yes"
             }
           ]
         },
