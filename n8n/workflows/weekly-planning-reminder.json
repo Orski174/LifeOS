@@ -203,7 +203,7 @@
             },
             {
               "name": "Actions",
-              "value": "=view, Open Review Note, https://notes.jellyor.net/#{{ $('Create Weekly Review Note (Trilium)').first().json.note.noteId }}, clear=true"
+              "value": "=view, Open Review Note, https://notes.lifeos.home/#{{ $('Create Weekly Review Note (Trilium)').first().json.note.noteId }}, clear=true"
             },
             {
               "name": "Markdown",

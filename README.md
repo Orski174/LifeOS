@@ -4,12 +4,12 @@
 
 LifeOS is an open-source infrastructure-as-code repository for deploying a complete personal productivity and life management platform on a self-hosted Kubernetes cluster.
 
-> **Note:** the reference production deployment of LifeOS lives in
-> [theWyseKube](https://github.com/Orski174/theWyseKube) (`services/base/lifeos/`,
-> FluxCD GitOps). That repo is authoritative for the live instance; the n8n
-> workflow JSONs here are synced from it and its notification links point at
-> that instance's domains. This repo remains the product: architecture,
-> Helmfile deployment, docs, dashboards, and workflows.
+> **Note:** a production deployment can live in a separate GitOps repo
+> (for example FluxCD). The n8n workflow JSONs here are exported from such a
+> deployment; their notification links use the placeholder `*.lifeos.home`
+> domains, so point them at your own domains before importing. This repo
+> remains the product: architecture, Helmfile deployment, docs, dashboards,
+> and workflows.
 
 ---
 

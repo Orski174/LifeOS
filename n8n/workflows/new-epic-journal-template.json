@@ -184,7 +184,7 @@
             },
             {
               "name": "Actions",
-              "value": "view, Open in Plane, https://plane.jellyor.net, clear=true"
+              "value": "view, Open in Plane, https://plane.lifeos.home, clear=true"
             }
           ]
         },
@@ -284,6 +284,6 @@
     "timezone": "America/New_York"
   },
   "meta": {
-    "description": "Triggered by Plane webhook when a new issue/epic is created. Automatically creates a tracking journal note in Trilium with a structured template, and sends an ntfy notification.\n\nSetup: In Plane project settings, add a webhook pointing to https://automation.jellyor.net/webhook/plane-epic-webhook"
+    "description": "Triggered by Plane webhook when a new issue/epic is created. Automatically creates a tracking journal note in Trilium with a structured template, and sends an ntfy notification.\n\nSetup: In Plane project settings, add a webhook pointing to https://automation.lifeos.home/webhook/plane-epic-webhook"
   }
 }

@@ -205,7 +205,7 @@
             },
             {
               "name": "Actions",
-              "value": "=view, Open Today's Journal, https://notes.jellyor.net/#{{ $('Get Day Note (nudge-daynote)').first().json.noteId }}, clear=true"
+              "value": "=view, Open Today's Journal, https://notes.lifeos.home/#{{ $('Get Day Note (nudge-daynote)').first().json.noteId }}, clear=true"
             }
           ]
         },
