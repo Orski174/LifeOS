@@ -30,7 +30,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "\n// Plane webhook: { event, action, data:{...} }. Fire only for a NEW issue\n// carrying the 'epic' label. Label payload shape varies by Plane version —\n// handle array of UUID strings OR array of {id,name} objects.\nconst b = $json.body ?? $json;\nconst event = b.event;\nconst action = b.action;\nconst d = b.data ?? {};\nconst EPIC_UUID = 'ab4fd1e1-5e70-48f5-868a-02b5a6a5a953';\nconst labels = Array.isArray(d.labels) ? d.labels : [];\nconst isEpic = labels.some(l =>\n  (typeof l === 'string' && l === EPIC_UUID) ||\n  (l && typeof l === 'object' && (l.id === EPIC_UUID || (l.name || '').toLowerCase() === 'epic'))\n);\nconst ok = event === 'issue' && action === 'created' && isEpic;\nreturn [{ json: {\n  ok,\n  issueId: d.id ?? '',\n  seq: d.sequence_id ?? '',\n  name: d.name ?? 'Untitled',\n  description: d.description_stripped ?? '',\n  projectId: d.project ?? '',\n  marker: 'plane-issue-' + (d.id ?? 'unknown'),\n} }];\n"
+        "jsCode": "\n// Plane webhook: { event, action, data:{...} }. Fire only for a NEW issue\n// carrying the 'epic' label. Label payload shape varies by Plane version —\n// handle array of UUID strings OR array of {id,name} objects.\nconst b = $json.body ?? $json;\nconst event = b.event;\nconst action = b.action;\nconst d = b.data ?? {};\nconst EPIC_UUID = 'YOUR_PLANE_EPIC_LABEL_UUID';\nconst labels = Array.isArray(d.labels) ? d.labels : [];\nconst isEpic = labels.some(l =>\n  (typeof l === 'string' && l === EPIC_UUID) ||\n  (l && typeof l === 'object' && (l.id === EPIC_UUID || (l.name || '').toLowerCase() === 'epic'))\n);\nconst ok = event === 'issue' && action === 'created' && isEpic;\nreturn [{ json: {\n  ok,\n  issueId: d.id ?? '',\n  seq: d.sequence_id ?? '',\n  name: d.name ?? 'Untitled',\n  description: d.description_stripped ?? '',\n  projectId: d.project ?? '',\n  marker: 'plane-issue-' + (d.id ?? 'unknown'),\n} }];\n"
       }
     },
     {
@@ -135,7 +135,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ parentNoteId: 'I0sC6Ukdg6QP', title: $json.title, type: 'text', content: $json.content }) }}",
+        "jsonBody": "={{ JSON.stringify({ parentNoteId: 'YOUR_EPIC_JOURNALS_NOTE_ID', title: $json.title, type: 'text', content: $json.content }) }}",
         "options": {}
       },
       "credentials": {

@@ -7,7 +7,10 @@ LifeOS is an open-source infrastructure-as-code repository for deploying a compl
 > **Note:** a production deployment can live in a separate GitOps repo
 > (for example FluxCD). The n8n workflow JSONs here are exported from such a
 > deployment; their notification links use the placeholder `*.lifeos.home`
-> domains, so point them at your own domains before importing. This repo
+> domains, so point them at your own domains before importing. Also set the
+> per-instance values: the `YOUR_*` Trilium parent note IDs and Plane epic
+> label UUID, the Vikunja project and view IDs, and the GitLab sync's
+> `PREFIX_MAP` (and its GitLab URL if you self-host GitLab). This repo
 > remains the product: architecture, Helmfile deployment, docs, dashboards,
 > and workflows.
 
