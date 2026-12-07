@@ -102,7 +102,7 @@
             },
             {
               "name": "Actions",
-              "value": "=view, Open Tasks, https://tasks.jellyor.net, clear=true; view, Today's Journal, https://notes.jellyor.net/#{{ $('Get Today\\'s Day Note (Trilium)').first().json.noteId }}, clear=true"
+              "value": "=view, Open Tasks, https://tasks.lifeos.home, clear=true; view, Today's Journal, https://notes.lifeos.home/#{{ $('Get Today\\'s Day Note (Trilium)').first().json.noteId }}, clear=true"
             }
           ]
         },
